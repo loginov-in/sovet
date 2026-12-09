@@ -12,7 +12,7 @@
     <p class="hint">Минимум 12 символов</p>
     <label for="password_confirm">Повторите пароль</label>
     <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" maxlength="128" required>
-    <button type="submit">Создать аккаунт</button>
+    <p class="hint"><a href="{{ url_for('privacy') }}">Информация об обработке данных</a></p><button type="submit">Создать аккаунт</button>
 </form>
 <p class="footer">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
 {% endblock %}

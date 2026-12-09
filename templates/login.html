@@ -11,5 +11,5 @@
     <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
     <button type="submit">Войти</button>
 </form>
-<p class="footer">Нет аккаунта? <a href="{{ url_for('register') }}">Создать аккаунт</a></p>
+<p class="footer"><a href="{{ url_for('account_code', purpose='reset') }}">Забыли пароль?</a> · <a href="{{ url_for('account_code', purpose='verify') }}">Подтвердить почту</a></p><p class="footer">Нет аккаунта? <a href="{{ url_for('register') }}">Создать аккаунт</a></p>
 {% endblock %}

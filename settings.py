@@ -35,7 +35,7 @@ def clean_avatar(upload):
                 output = io.BytesIO()
                 image.save(output, "JPEG", quality=85, optimize=True)
                 return output.getvalue()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ValueError("Не удалось прочитать изображение.") from exc
 
 
@@ -120,6 +120,8 @@ def init_settings(app):
         if not 1 <= len(name) <= 200 or any(ord(c) < 32 for c in name):
             abort(400)
         g.organization.name = name
+        from audit import record
+        record(organization_id, "organization.rename", organization_id)
         db.session.commit()
         flash("Название школы сохранено.", "success")
         return go(organization_id)

@@ -19,6 +19,7 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(512), nullable=False)
     first_name = db.Column(db.String(80), nullable=False, default="")
     last_name = db.Column(db.String(80), nullable=False, default="")
+    email_verified = db.Column(db.Boolean, nullable=False, default=False)
     session_version = db.Column(db.Integer, nullable=False, default=0)
     avatar = db.relationship("UserAvatar", uselist=False, lazy="select")
 
@@ -168,3 +169,22 @@ class Notification(db.Model):
         db.Index("ix_notification_inbox", "organization_id", "user_id", "read_at"),
         db.CheckConstraint("kind IN ('task','approval')", name="ck_notification_kind"),
     )
+
+
+class AccountToken(db.Model):
+    __tablename__ = "account_tokens"
+    digest = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    purpose = db.Column(db.String(10), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    version = db.Column(db.Integer, nullable=False)
+
+
+class AuditEvent(db.Model):
+    __tablename__ = "audit_events"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id = db.Column(db.Integer, nullable=False)
+    action = db.Column(db.String(40), nullable=False)
+    target_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)

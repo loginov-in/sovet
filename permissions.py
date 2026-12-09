@@ -95,9 +95,12 @@ def init_permissions(app):
         if hours is None or uses is None or not 1 <= hours <= 168 or not 1 <= uses <= 100:
             abort(400)
         code = secrets.token_urlsafe(18)
-        db.session.add(Invitation(organization_id=organization_id, code_hash=digest(code),
-                                  role=role, expires_at=utcnow() + timedelta(hours=hours),
-                                  max_uses=uses))
+        invite = Invitation(organization_id=organization_id, code_hash=digest(code),
+                                  role=role, expires_at=utcnow() + timedelta(hours=hours), max_uses=uses)
+        db.session.add(invite)
+        db.session.flush()
+        from audit import record
+        record(organization_id, "invitation.create", invite.id)
         db.session.commit()
         return manage_page(organization_id, code=code)
 
@@ -112,6 +115,8 @@ def init_permissions(app):
         if actor != "owner" and invite.role == "admin":
             abort(403)
         invite.revoked_at = utcnow()
+        from audit import record
+        record(organization_id, "invitation.revoke", invite.id)
         db.session.commit()
         return redirect(url_for("members", organization_id=organization_id))
 
@@ -127,6 +132,8 @@ def init_permissions(app):
         if target.role == "owner" or role not in ("admin", "member"):
             abort(403)
         target.role = role
+        from audit import record
+        record(organization_id, "member.role." + role, user_id)
         db.session.commit()
         return redirect(url_for("members", organization_id=organization_id))
 
@@ -139,6 +146,8 @@ def init_permissions(app):
             abort(404)
         if target.role == "owner" or (actor == "admin" and target.role != "member"):
             abort(403)
+        from audit import record
+        record(organization_id, "member.remove", user_id)
         db.session.delete(target)
         db.session.commit()
         return redirect(url_for("members", organization_id=organization_id))

@@ -61,7 +61,7 @@ def init_account(app):
     def load_user(user_id):
         try:
             user = db.session.get(User, int(user_id))
-            if user is not None and session.get("session_version") == user.session_version:
+            if user is not None and session.get("session_version") == user.session_version and (user.email_verified or not app.config["REQUIRE_EMAIL_VERIFICATION"]):
                 return user
             return None
         except (ValueError, TypeError):
@@ -97,6 +97,8 @@ def init_account(app):
             user = db.session.scalar(select(User).where(User.email == email)) if email else None
             valid = len(password) <= 128 and check_password_hash(user.password_hash if user else DUMMY_HASH, password)
             if user and valid:
+                if app.config["REQUIRE_EMAIL_VERIFICATION"] and not user.email_verified:
+                    return redirect(url_for("account_code", purpose="verify"))
                 session.clear()
                 login_user(user)
                 session.permanent = True
@@ -130,6 +132,10 @@ def init_account(app):
                     db.session.rollback()
                     error = "Не удалось создать аккаунт. Попробуйте войти."
                 else:
+                    if app.config["REQUIRE_EMAIL_VERIFICATION"]:
+                        from identity import issue
+                        issue(user, "verify")
+                        return redirect(url_for("account_code", purpose="verify"))
                     session.clear()
                     login_user(user)
                     session.permanent = True
