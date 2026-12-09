@@ -14,9 +14,10 @@
     </button>
 </form>
 {% else %}
-<p class="empty">У вас пока нет рабочих пространств. Подключение по приглашению появится на следующем этапе.</p>
+<p class="empty">У вас пока нет рабочих пространств.</p>
 {% endfor %}
 </div>
+<a class="switch-link" href="{{ url_for('join_organization') }}">Присоединиться по коду</a>
 <form method="post" action="{{ url_for('logout') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="secondary">Выйти</button>

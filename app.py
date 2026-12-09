@@ -31,10 +31,12 @@ def create_app(config=None):
     init_account(app)
     from organizations import init_organizations
     init_organizations(app)
+    from permissions import init_permissions
+    init_permissions(app)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.4.0")
+        return jsonify(service="sovet", version="0.5.0")
 
     @app.get("/health")
     def health():

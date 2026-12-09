@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Участники — SOVET{% endblock %}
+{% block content %}
+<h1>Участники</h1>
+<p class="hint">{{ organization.name }}</p>
+{% if code %}
+<section class="empty" role="status"><strong>Код приглашения</strong><p class="invite-code">{{ code }}</p><p>Скопируйте код сейчас: повторно он не отображается.</p></section>
+{% endif %}
+<h2>Создать приглашение</h2>
+<form method="post" action="{{ url_for('create_invitation', organization_id=organization.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="role">Роль</label>
+<select id="role" name="role"><option value="member">Участник</option>{% if role == 'owner' %}<option value="admin">Администратор</option>{% endif %}</select>
+<label for="hours">Срок действия, часов</label><input id="hours" name="hours" type="number" min="1" max="168" value="24" required>
+<label for="uses">Количество использований</label><input id="uses" name="uses" type="number" min="1" max="100" value="1" required>
+<button>Создать код</button>
+</form>
+<h2>Участники школы</h2>
+{% for user, membership in members %}
+<section class="empty">
+<strong>{{ user.email }}</strong><p>{{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[membership.role] }}</p>
+{% if role == 'owner' and membership.role != 'owner' %}
+<form method="post" action="{{ url_for('change_role', organization_id=organization.id, user_id=user.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="role-{{ user.id }}">Новая роль</label><select id="role-{{ user.id }}" name="role"><option value="member" {% if membership.role == 'member' %}selected{% endif %}>Участник</option><option value="admin" {% if membership.role == 'admin' %}selected{% endif %}>Администратор</option></select>
+<button class="secondary">Сохранить роль</button></form>
+{% endif %}
+{% if membership.role != 'owner' and (role == 'owner' or membership.role == 'member') %}
+<form method="post" action="{{ url_for('remove_member', organization_id=organization.id, user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary danger">Удалить участника</button></form>
+{% endif %}
+</section>
+{% endfor %}
+<h2>Приглашения</h2>
+{% for invite in invites %}
+<section class="empty"><strong>Приглашение №{{ invite.id }}</strong><p>{{ invite.role }} · {{ invite.use_count }}/{{ invite.max_uses }}</p><p>Действует до {{ invite.expires_at.strftime('%d.%m.%Y %H:%M') }} UTC</p>
+{% if invite.revoked_at %}<p>Отозвано</p>{% elif role == 'owner' or invite.role == 'member' %}
+<form method="post" action="{{ url_for('revoke_invitation', organization_id=organization.id, invite_id=invite.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Отозвать</button></form>
+{% endif %}</section>
+{% else %}<p class="hint">Приглашений пока нет.</p>{% endfor %}
+<a class="switch-link" href="{{ url_for('organization_home', organization_id=organization.id) }}">Назад</a>
+{% endblock %}
