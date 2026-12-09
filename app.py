@@ -2,9 +2,11 @@ import os
 
 from flask import Flask, jsonify
 from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
 from sqlalchemy import text
 
 db = SQLAlchemy()
+migrate = Migrate()
 
 
 def create_app(config=None):
@@ -22,10 +24,12 @@ def create_app(config=None):
     if not app.config["SECRET_KEY"] or not app.config["SQLALCHEMY_DATABASE_URI"]:
         raise RuntimeError("SECRET_KEY and DATABASE_URL are required")
     db.init_app(app)
+    import models  # Register model metadata before migration commands.
+    migrate.init_app(app, db)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.1.0")
+        return jsonify(service="sovet", version="0.2.0")
 
     @app.get("/health")
     def health():
