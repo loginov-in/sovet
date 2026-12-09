@@ -20,9 +20,10 @@ def client():
     })
     with app.app_context():
         upgrade()
-        try:
-            yield app.test_client()
-        finally:
+    try:
+        yield app.test_client()
+    finally:
+        with app.app_context():
             db.session.rollback()
             db.session.remove()
             downgrade(revision="base")
@@ -40,10 +41,11 @@ def register(client, email="test@example.com"):
 
 def test_registration_login_logout(client):
     assert register(client).status_code == 302
-    user = db.session.scalar(select(User))
-    assert user.email == "test@example.com"
-    assert user.password_hash != PASSWORD
-    assert check_password_hash(user.password_hash, PASSWORD)
+    with client.application.app_context():
+        user = db.session.scalar(select(User))
+        assert user.email == "test@example.com"
+        assert user.password_hash != PASSWORD
+        assert check_password_hash(user.password_hash, PASSWORD)
     assert client.get("/workspace").status_code == 200
     assert client.get("/logout").status_code == 405
     assert post(client, "/logout").status_code == 302
@@ -59,15 +61,17 @@ def test_csrf(client):
 def test_invalid_registration(client):
     response = post(client, "/register", email="test@example.com", password="short", password_confirm="short")
     assert "12" in response.text
-    assert db.session.scalar(select(User)) is None
+    with client.application.app_context():
+        assert db.session.scalar(select(User)) is None
 
 
 def test_duplicate_email(client):
     register(client)
-    post(client, "/logout")
+    assert post(client, "/logout").status_code == 302
     response = register(client, "TEST@example.com")
     assert response.status_code == 200
-    assert len(db.session.scalars(select(User)).all()) == 1
+    with client.application.app_context():
+        assert len(db.session.scalars(select(User)).all()) == 1
 
 
 def test_bad_password_and_limit(client):
