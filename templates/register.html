@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — SOVET{% endblock %}
+{% block content %}
+<h1>Создание аккаунта</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="email">Электронная почта</label>
+    <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+    <label for="password">Пароль</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+    <p class="hint">Минимум 12 символов</p>
+    <label for="password_confirm">Повторите пароль</label>
+    <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" maxlength="128" required>
+    <button type="submit">Создать аккаунт</button>
+</form>
+<p class="footer">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+{% endblock %}

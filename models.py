@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from app import db
+from flask_login import UserMixin
 
 
 def utcnow():
@@ -11,7 +12,7 @@ ROLES = ("owner", "admin", "member")
 ROLE_CHECK = "role IN ('owner', 'admin', 'member')"
 
 
-class User(db.Model):
+class User(UserMixin, db.Model):
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(254), nullable=False, unique=True)
@@ -54,3 +55,10 @@ class Invitation(db.Model):
         db.CheckConstraint("role IN ('admin', 'member')", name="ck_invitations_role"),
         db.CheckConstraint("max_uses > 0 AND use_count >= 0 AND use_count <= max_uses", name="ck_invitations_uses"),
     )
+
+
+class LoginAttempt(db.Model):
+    __tablename__ = "login_attempts"
+    key = db.Column(db.String(64), primary_key=True)
+    window = db.Column(db.BigInteger, primary_key=True)
+    count = db.Column(db.Integer, nullable=False)

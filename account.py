@@ -1,0 +1,138 @@
+import hashlib
+import hmac
+import time
+
+from email_validator import EmailNotValidError, validate_email
+from flask import (
+    current_app, redirect, render_template, request, session, url_for,
+)
+from flask_login import LoginManager, current_user, login_required, login_user, logout_user
+from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from app import db
+from models import User, LoginAttempt
+
+login_manager = LoginManager()
+csrf = CSRFProtect()
+DUMMY_HASH = generate_password_hash("not-a-real-user-password")
+WINDOW_SECONDS = 900
+
+
+def normalize_email(value):
+    try:
+        return validate_email(value.strip(), check_deliverability=False).normalized.casefold()
+    except EmailNotValidError:
+        return None
+
+
+def allow_attempt(scope, identifier, limit):
+    # Shared database counter: works across Gunicorn processes.
+    # Do not trust X-Forwarded-For without explicit trusted proxy configuration.
+    key = hmac.new(
+        current_app.secret_key.encode(),
+        f"{scope}:{identifier}".encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    window = int(time.time()) // WINDOW_SECONDS
+    insert = pg_insert if db.engine.dialect.name == "postgresql" else sqlite_insert
+    stmt = insert(LoginAttempt).values(key=key, window=window, count=1)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["key", "window"],
+        set_={"count": LoginAttempt.count + 1},
+        where=LoginAttempt.count < limit,
+    ).returning(LoginAttempt.count)
+    result = db.session.execute(stmt).scalar_one_or_none()
+    db.session.execute(delete(LoginAttempt).where(LoginAttempt.window < window - 1))
+    db.session.commit()
+    return result is not None
+
+
+def init_account(app):
+    login_manager.init_app(app)
+    login_manager.login_view = "login"
+    csrf.init_app(app)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        try:
+            return db.session.get(User, int(user_id))
+        except (ValueError, TypeError):
+            return None
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Content-Security-Policy",
+                                    "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        if request.endpoint in {"login", "register", "workspace", "logout"}:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if current_user.is_authenticated:
+            return redirect(url_for("workspace"))
+        error = None
+        if request.method == "POST":
+            email = normalize_email(request.form.get("email", ""))
+            password = request.form.get("password", "")
+            ip = request.remote_addr or "unknown"
+            if not allow_attempt("login-ip", ip, 50) or not allow_attempt("login-account", email or "invalid", 8):
+                return render_template("login.html", error="Слишком много попыток. Повторите позже."), 429
+            user = db.session.scalar(select(User).where(User.email == email)) if email else None
+            valid = len(password) <= 128 and check_password_hash(user.password_hash if user else DUMMY_HASH, password)
+            if user and valid:
+                session.clear()
+                login_user(user)
+                return redirect(url_for("workspace"))
+            error = "Неверная почта или пароль."
+        return render_template("login.html", error=error)
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if current_user.is_authenticated:
+            return redirect(url_for("workspace"))
+        error = None
+        if request.method == "POST":
+            if not allow_attempt("register-ip", request.remote_addr or "unknown", 10):
+                return render_template("register.html", error="Слишком много попыток. Повторите позже."), 429
+            email = normalize_email(request.form.get("email", ""))
+            password = request.form.get("password", "")
+            if not email:
+                error = "Введите корректную электронную почту."
+            elif not 12 <= len(password) <= 128:
+                error = "Пароль должен содержать от 12 до 128 символов."
+            elif password != request.form.get("password_confirm", ""):
+                error = "Пароли не совпадают."
+            else:
+                user = User(email=email, password_hash=generate_password_hash(password))
+                db.session.add(user)
+                try:
+                    db.session.commit()
+                except IntegrityError:
+                    db.session.rollback()
+                    error = "Не удалось создать аккаунт. Попробуйте войти."
+                else:
+                    session.clear()
+                    login_user(user)
+                    return redirect(url_for("workspace"))
+        return render_template("register.html", error=error)
+
+    @app.get("/workspace")
+    @login_required
+    def workspace():
+        return render_template("workspace.html")
+
+    @app.post("/logout")
+    @login_required
+    def logout():
+        logout_user()
+        session.clear()
+        return redirect(url_for("login"))

@@ -15,6 +15,7 @@ services:
   app:
     build: .
     environment:
+      SESSION_COOKIE_SECURE: 'false' # Local HTTP only
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
     ports:

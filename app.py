@@ -17,7 +17,8 @@ def create_app(config=None):
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_SECURE=os.getenv('SESSION_COOKIE_SECURE', 'true').lower() != 'false',
+        MAX_CONTENT_LENGTH=32 * 1024,
     )
     if config:
         app.config.update(config)
@@ -26,10 +27,12 @@ def create_app(config=None):
     db.init_app(app)
     import models  # Register model metadata before migration commands.
     migrate.init_app(app, db)
+    from account import init_account
+    init_account(app)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.2.0")
+        return jsonify(service="sovet", version="0.3.0")
 
     @app.get("/health")
     def health():
