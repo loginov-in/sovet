@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}SOVET{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
+<script defer src="{{ url_for('static', filename='panel.js') }}"></script>
+</head>
+{% macro icon(name) %}
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+{% if name == 'home' %}<path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7"/>
+{% elif name == 'inbox' %}<path d="M4 4h16l2 12v4H2v-4z M2 16h6l2 2h4l2-2h6"/>
+{% elif name == 'tasks' %}<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8 M14 10h3 M8 15h9"/>
+{% elif name == 'boards' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16 M15 4v16 M6 8h.01 M12 8h.01 M18 8h.01"/>
+{% elif name == 'more' %}<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>
+{% elif name == 'members' %}<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M17 14a5 5 0 0 1 4 5"/>
+{% elif name == 'settings' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"/>
+{% else %}<path d="m8 5 7 7-7 7"/>{% endif %}
+</svg>
+{% endmacro %}
+{% set active = section|default('home') %}
+{% if request.endpoint in ['members','create_invitation'] %}{% set active = 'members' %}{% endif %}
+{% set navigation = [('home','Главная'),('inbox','Входящие'),('tasks','Поручения'),('boards','Доски'),('more','Ещё')] %}
+{% macro nav_link(key, label) %}
+{% set target = url_for('organization_home', organization_id=organization.id) if key == 'home' else url_for('members', organization_id=organization.id) if key == 'members' else url_for('organization_section', organization_id=organization.id, section=key) %}
+<a class="nav-link{% if active == key %} active{% endif %}" href="{{ target }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span></a>
+{% endmacro %}
+<body class="panel-body">
+<a class="skip" href="#main">К содержимому</a>
+<aside class="sidebar">
+<a class="wordmark" href="{{ url_for('organization_home', organization_id=organization.id) }}">sovet<span>.</span></a>
+<a class="workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><span class="truncate"><strong>{{ organization.name }}</strong><small>Рабочее пространство</small></span>{{ icon('chevron') }}</a>
+<nav aria-label="Основная навигация">
+{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}
+<div class="nav-label">Управление</div>
+{% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
+{{ nav_link('settings','Настройки') }}
+</nav>
+<div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}"><span class="avatar">{{ current_user.email[:1]|upper }}</span><span class="truncate"><strong>Мой профиль</strong><small>{{ current_user.email }}</small></span></a></div>
+</aside>
+<div class="main-frame">
+<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="avatar top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ current_user.email[:1]|upper }}</a></header>
+<main class="content" id="main">{% block content %}{% endblock %}</main>
+</div>
+<nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>
+</body>
+</html>

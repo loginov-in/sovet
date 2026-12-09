@@ -1,12 +1,13 @@
-{% extends "base.html" %}
+{% extends "shell.html" %}
 {% block title %}Участники — SOVET{% endblock %}
-{% block content %}
-<h1>Участники</h1>
+{% block crumb %}Участники{% endblock %}
+{% block content %}<div class="members-layout">
+<div class="page-heading"><h1>Участники</h1></div>
 <p class="hint">{{ organization.name }}</p>
 {% if code %}
 <section class="empty" role="status"><strong>Код приглашения</strong><p class="invite-code">{{ code }}</p><p>Скопируйте код сейчас: повторно он не отображается.</p></section>
 {% endif %}
-<h2>Создать приглашение</h2>
+<section class="panel-section"><h2>Создать приглашение</h2>
 <form method="post" action="{{ url_for('create_invitation', organization_id=organization.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label for="role">Роль</label>
@@ -14,7 +15,7 @@
 <label for="hours">Срок действия, часов</label><input id="hours" name="hours" type="number" min="1" max="168" value="24" required>
 <label for="uses">Количество использований</label><input id="uses" name="uses" type="number" min="1" max="100" value="1" required>
 <button>Создать код</button>
-</form>
+</form></section>
 <h2>Участники школы</h2>
 {% for user, membership in members %}
 <section class="empty">
@@ -38,4 +39,4 @@
 {% endif %}</section>
 {% else %}<p class="hint">Приглашений пока нет.</p>{% endfor %}
 <a class="switch-link" href="{{ url_for('organization_home', organization_id=organization.id) }}">Назад</a>
-{% endblock %}
+</div>{% endblock %}

@@ -36,7 +36,7 @@ def create_app(config=None):
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.5.0")
+        return jsonify(service="sovet", version="0.6.0")
 
     @app.get("/health")
     def health():

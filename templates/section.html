@@ -1,0 +1,16 @@
+{% extends "shell.html" %}
+{% block title %}{{ heading }} — SOVET{% endblock %}
+{% block crumb %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>{{ heading }}</h1></div>
+{% if section == 'profile' %}
+<section class="panel-section"><h2>Аккаунт</h2><p class="account-email">{{ current_user.email }}</p><p>{{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }} · {{ organization.name }}</p><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Выйти из аккаунта</button></form></section>
+{% elif section == 'settings' %}
+<section class="panel-section"><h2>Организация</h2><dl><dt>Название</dt><dd>{{ organization.name }}</dd><dt>Идентификатор</dt><dd>{{ organization.slug }}</dd></dl><p class="muted">Редактирование организации пока не подключено.</p></section>
+<section class="panel-section"><h2>Внешний вид</h2><label for="theme">Тема интерфейса</label><select id="theme" data-theme-picker><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></section>
+{% elif section == 'more' %}
+<div class="link-list">{{ nav_link('settings','Настройки') }}{% if role in ('owner','admin') %}{{ nav_link('members','Участники и приглашения') }}{% endif %}<a class="nav-link" href="{{ url_for('workspace') }}">{{ icon('chevron') }}Сменить пространство</a><a class="nav-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ icon('chevron') }}Мой профиль</a></div>
+{% else %}
+<section class="panel-section empty-state">{{ icon(section) }}<strong>Раздел в разработке</strong><p>Функциональность будет подключена на следующем этапе.</p></section>
+{% endif %}
+{% endblock %}

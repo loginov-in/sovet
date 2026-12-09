@@ -55,6 +55,17 @@ def init_organizations(app):
         return render_template("organization.html", organization=g.organization,
                                role=g.membership.role)
 
+    @app.get("/workspace/<int:organization_id>/<section>")
+    @organization_required
+    def organization_section(organization_id, section):
+        sections = {"inbox": "Входящие", "tasks": "Поручения", "boards": "Доски",
+                    "more": "Ещё", "settings": "Настройки", "profile": "Профиль"}
+        if section not in sections:
+            abort(404)
+        return render_template("section.html", organization=g.organization,
+                               role=g.membership.role, section=section,
+                               heading=sections[section])
+
     @app.cli.command("create-organization")
     @click.option("--name", required=True)
     @click.option("--slug", required=True)

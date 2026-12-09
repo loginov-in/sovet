@@ -1,13 +1,11 @@
-{% extends "base.html" %}
-{% block title %}{{ organization.name }} — SOVET{% endblock %}
+{% extends "shell.html" %}
+{% block title %}Главная — SOVET{% endblock %}
 {% block content %}
-<h1>{{ organization.name }}</h1>
-<p class="hint">Рабочее пространство · {{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</p>
-<p class="empty">Поручения и доски появятся на следующем этапе.</p>
-{% if role in ("owner", "admin") %}<a class="switch-link" href="{{ url_for('members', organization_id=organization.id) }}">Участники и приглашения</a>{% endif %}
-<a class="switch-link" href="{{ url_for('workspace') }}">Сменить пространство</a>
-<form method="post" action="{{ url_for('logout') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="secondary">Выйти</button>
-</form>
+<div class="page-heading"><h1>Главная</h1><p>Рабочее пространство · {{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</p></div>
+<section class="panel-section"><div class="section-heading"><h2>Мои поручения</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='tasks') }}">Все поручения {{ icon('chevron') }}</a></div><div class="empty-state">{{ icon('tasks') }}<strong>Поручения ещё не подключены</strong><p>Здесь будут задачи, назначенные вам.</p></div></section>
+<div class="home-grid">
+<section class="panel-section"><div class="section-heading"><h2>Входящие</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='inbox') }}">Открыть {{ icon('chevron') }}</a></div><div class="empty-state">{{ icon('inbox') }}<strong>Раздел в разработке</strong><p>Уведомления и согласования появятся здесь.</p></div></section>
+<section class="panel-section"><div class="section-heading"><h2>Доски</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='boards') }}">Открыть {{ icon('chevron') }}</a></div><div class="empty-state">{{ icon('boards') }}<strong>Раздел в разработке</strong><p>Совместная работа над проектами.</p></div></section>
+</div>
+{% if role in ('owner','admin') %}<a class="quick-link" href="{{ url_for('members', organization_id=organization.id) }}">{{ icon('members') }}<span><strong>Участники и приглашения</strong><small>Управление доступом к школе</small></span>{{ icon('chevron') }}</a>{% endif %}
 {% endblock %}
