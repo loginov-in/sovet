@@ -1,5 +1,7 @@
 # SOVET 1.0.0-rc.1 — candidate for controlled testing
 
+[Русская версия](RELEASE.ru.md)
+
 Not approved for real student data yet. Public release requires email verification or an administrator-provisioned identity flow, password recovery, a privacy and retention policy, administrative audit logging, independent security review, verified backup/restore and browser acceptance testing.
 
 ## Deployment on a separate test server
