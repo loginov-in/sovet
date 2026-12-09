@@ -15,13 +15,13 @@ from models import Membership, User, UserAvatar
 from organizations import organization_required
 from permissions import lock_manager
 
-MAX_AVATAR = 5 * 1024 * 1024
+MAX_AVATAR = 14 * 1024 * 1024
 
 
 def clean_avatar(upload):
     data = upload.stream.read(MAX_AVATAR + 1)
     if not data or len(data) > MAX_AVATAR:
-        raise ValueError("Размер файла должен быть не более 5 МБ.")
+        raise ValueError("Размер файла должен быть не более 14 МБ.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

@@ -96,3 +96,23 @@ def test_password_change(setup):
     other = app.test_client()
     assert other.post("/login", data={"csrf_token": token(other, "/login"), "email": "owner@example.com",
                                       "password": "new-test-password-1234"}).status_code == 302
+
+
+def test_avatar_size_limit(setup):
+    app, (org, _, ids) = setup
+    c = login(app, "owner")
+    path = f"/workspace/{org}/settings/avatar"
+    image = io.BytesIO()
+    Image.new("RGB", (800, 600), "blue").save(image, "PNG")
+    # A valid PNG padded to exactly 14 MiB exercises the upload boundary.
+    data = image.getvalue().ljust(14 * 1024 * 1024, b"\x00")
+    assert post(c, path, avatar=(io.BytesIO(data), "photo.png")).status_code == 303
+    with app.app_context():
+        avatar = db.session.get(UserAvatar, ids[0])
+        assert avatar is not None
+        original = avatar.data
+    response = post(c, path, avatar=(io.BytesIO(data + b"x"), "large.png"))
+    assert response.status_code == 303
+    assert "14 МБ" in c.get(f"/workspace/{org}/settings").text
+    with app.app_context():
+        assert db.session.get(UserAvatar, ids[0]).data == original

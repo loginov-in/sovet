@@ -31,7 +31,7 @@ def create_app(config=None):
     @app.before_request
     def upload_limit():
         if request.endpoint == 'upload_avatar':
-            request.max_content_length = 5 * 1024 * 1024 + 65536
+            request.max_content_length = 14 * 1024 * 1024 + 65536
 
     init_account(app)
     from organizations import init_organizations
