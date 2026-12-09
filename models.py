@@ -62,3 +62,42 @@ class LoginAttempt(db.Model):
     key = db.Column(db.String(64), primary_key=True)
     window = db.Column(db.BigInteger, primary_key=True)
     count = db.Column(db.Integer, nullable=False)
+
+
+class Board(db.Model):
+    __tablename__ = "boards"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    __table_args__ = (db.UniqueConstraint("id", "organization_id", name="uq_board_tenant"),
+                      db.UniqueConstraint("organization_id", "name", name="uq_board_name"))
+
+
+class Task(db.Model):
+    __tablename__ = "tasks"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    board_id = db.Column(db.Integer)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    status = db.Column(db.String(20), nullable=False, default="todo")
+    priority = db.Column(db.String(20), nullable=False, default="normal")
+    due_date = db.Column(db.Date)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        db.UniqueConstraint("id", "organization_id", name="uq_task_tenant"),
+        db.ForeignKeyConstraint(["board_id", "organization_id"], ["boards.id", "boards.organization_id"], name="fk_task_board_tenant"),
+        db.CheckConstraint("status IN ('todo','doing','done')", name="ck_task_status"),
+        db.CheckConstraint("priority IN ('low','normal','high')", name="ck_task_priority"),
+    )
+
+
+class TaskAssignee(db.Model):
+    __tablename__ = "task_assignees"
+    task_id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["task_id", "organization_id"], ["tasks.id", "tasks.organization_id"], ondelete="CASCADE", name="fk_assignee_task_tenant"),
+        db.ForeignKeyConstraint(["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"], ondelete="CASCADE", name="fk_assignee_member_tenant"),
+    )

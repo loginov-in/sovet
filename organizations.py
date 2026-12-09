@@ -52,13 +52,19 @@ def init_organizations(app):
     @app.get("/workspace/<int:organization_id>")
     @organization_required
     def organization_home(organization_id):
+        from tasks import my_tasks, board_list
         return render_template("organization.html", organization=g.organization,
-                               role=g.membership.role)
+                               role=g.membership.role, my_tasks=my_tasks(organization_id),
+                               boards=board_list(organization_id))
 
     @app.get("/workspace/<int:organization_id>/<section>")
     @organization_required
     def organization_section(organization_id, section):
-        sections = {"inbox": "Входящие", "tasks": "Поручения", "boards": "Доски",
+        if section == "tasks":
+            return redirect(url_for("task_list", organization_id=organization_id))
+        if section == "boards":
+            return redirect(url_for("boards", organization_id=organization_id))
+        sections = {"inbox": "Входящие",
                     "more": "Ещё", "settings": "Настройки", "profile": "Профиль"}
         if section not in sections:
             abort(404)
