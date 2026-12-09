@@ -19,6 +19,7 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(512), nullable=False)
     first_name = db.Column(db.String(80), nullable=False, default="")
     last_name = db.Column(db.String(80), nullable=False, default="")
+    session_version = db.Column(db.Integer, nullable=False, default=0)
     avatar = db.relationship("UserAvatar", uselist=False, lazy="select")
 
     @property

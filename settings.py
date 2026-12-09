@@ -1,7 +1,7 @@
 import io
 import warnings
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, g, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
@@ -124,21 +124,34 @@ def init_settings(app):
         flash("Название школы сохранено.", "success")
         return go(organization_id)
 
+    @app.post("/workspace/<int:organization_id>/settings/sessions")
+    @organization_required
+    def revoke_sessions(organization_id):
+        user = db.session.scalar(select(User).where(User.id == current_user.id).with_for_update().execution_options(populate_existing=True))
+        user.session_version += 1
+        db.session.commit()
+        session["session_version"] = user.session_version
+        flash("Другие сессии завершены.", "success")
+        return go(organization_id)
+
     @app.post("/workspace/<int:organization_id>/settings/password")
     @organization_required
     def change_password(organization_id):
         if not allow_attempt("password-change", str(current_user.id), 5):
             abort(429)
+        user = db.session.scalar(select(User).where(User.id == current_user.id).with_for_update().execution_options(populate_existing=True))
         old = request.form.get("old_password", "")
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
-        if len(old) > 128 or not check_password_hash(current_user.password_hash, old):
+        if len(old) > 128 or not check_password_hash(user.password_hash, old):
             flash("Неверный текущий пароль.", "error")
         elif not 12 <= len(new) <= 128 or new != confirm:
             flash("Новый пароль: 12–128 символов; подтверждение должно совпадать.", "error")
         else:
-            current_user.password_hash = generate_password_hash(new)
+            user.password_hash = generate_password_hash(new)
+            user.session_version += 1
             db.session.commit()
+            session["session_version"] = user.session_version
             flash("Пароль изменён.", "success")
         return go(organization_id)
 

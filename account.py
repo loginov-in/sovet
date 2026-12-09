@@ -60,7 +60,10 @@ def init_account(app):
     @login_manager.user_loader
     def load_user(user_id):
         try:
-            return db.session.get(User, int(user_id))
+            user = db.session.get(User, int(user_id))
+            if user is not None and session.get("session_version") == user.session_version:
+                return user
+            return None
         except (ValueError, TypeError):
             return None
 
@@ -69,9 +72,14 @@ def init_account(app):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if app.config.get("PRODUCTION"):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         response.headers.setdefault("Content-Security-Policy",
                                     "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-        if current_user.is_authenticated or request.endpoint in {"login", "register", "workspace", "logout"}:
+        if request.endpoint not in {"static", "health", "ready"}:
+            response.headers["Cache-Control"] = "no-store"
+        if request.endpoint == "static" and response.status_code >= 400:
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -91,6 +99,8 @@ def init_account(app):
             if user and valid:
                 session.clear()
                 login_user(user)
+                session.permanent = True
+                session['session_version'] = user.session_version
                 return redirect(url_for("workspace"))
             error = "Неверная почта или пароль."
         return render_template("login.html", error=error)
@@ -122,6 +132,8 @@ def init_account(app):
                 else:
                     session.clear()
                     login_user(user)
+                    session.permanent = True
+                    session['session_version'] = user.session_version
                     return redirect(url_for("workspace"))
         return render_template("register.html", error=error)
 

@@ -83,3 +83,12 @@ def test_bad_password_and_limit(client):
 
 def test_protected_workspace(client):
     assert client.get("/workspace").status_code == 302
+
+
+def test_old_session_revoked(client):
+    register(client)
+    with client.application.app_context():
+        user = db.session.scalar(select(User))
+        user.session_version += 1
+        db.session.commit()
+    assert client.get("/workspace").status_code == 302

@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app import db
-from models import Board, Task, TaskAssignee, Membership, User
+from models import Board, Task, TaskAssignee, Membership, User, Organization
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -154,6 +154,7 @@ def init_tasks(app):
     @app.post("/workspace/<int:organization_id>/tasks/<int:task_id>/status")
     @organization_required
     def task_status(organization_id, task_id):
+        db.session.execute(select(Organization.id).where(Organization.id == organization_id).with_for_update()).scalar_one()
         task = lookup_task(organization_id, task_id, True)
         # Recheck membership and assignment under the task lock.
         membership = db.session.scalar(select(Membership).where(Membership.organization_id == organization_id,

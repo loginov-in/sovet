@@ -1,0 +1,41 @@
+# Standalone production example. Run behind a trusted TLS reverse proxy on the same host.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sovet
+      POSTGRES_USER: sovet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sovet -d sovet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      SOVET_ENV: production
+      SESSION_COOKIE_SECURE: 'true'
+      SECRET_KEY: ${SECRET_KEY:?Required}
+      DATABASE_URL: ${DATABASE_URL:?Required}
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:?Required}
+      TRUSTED_PROXY_HOPS: '1'
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; r=urllib.request.Request('http://127.0.0.1:8000/ready',headers={'Host':os.environ['TRUSTED_HOSTS'].split(',')[0].strip()}); urllib.request.urlopen(r,timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+volumes:
+  postgres_data:
