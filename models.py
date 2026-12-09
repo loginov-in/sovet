@@ -118,3 +118,52 @@ class UserAvatar(db.Model):
     __tablename__ = "user_avatars"
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     data = db.Column(db.LargeBinary, nullable=False)
+
+
+class Approval(db.Model):
+    __tablename__ = "approvals"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    kind = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        db.UniqueConstraint("id", "organization_id", name="uq_approval_tenant"),
+        db.CheckConstraint("kind IN ('event','initiative')", name="ck_approval_kind"),
+        db.CheckConstraint("status IN ('pending','approved','revision','rejected')", name="ck_approval_status"),
+    )
+
+
+class ApprovalHistory(db.Model):
+    __tablename__ = "approval_history"
+    id = db.Column(db.Integer, primary_key=True)
+    approval_id = db.Column(db.Integer, nullable=False, index=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    status = db.Column(db.String(20), nullable=False)
+    comment = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["approval_id", "organization_id"], ["approvals.id", "approvals.organization_id"], ondelete="CASCADE", name="fk_history_approval_tenant"),
+        db.CheckConstraint("status IN ('pending','approved','revision','rejected')", name="ck_history_status"),
+    )
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+    user_id = db.Column(db.Integer, nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    kind = db.Column(db.String(20), nullable=False)
+    object_id = db.Column(db.Integer, nullable=False)
+    read_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"], ondelete="CASCADE", name="fk_notification_member"),
+        db.Index("ix_notification_inbox", "organization_id", "user_id", "read_at"),
+        db.CheckConstraint("kind IN ('task','approval')", name="ck_notification_kind"),
+    )

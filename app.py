@@ -42,10 +42,12 @@ def create_app(config=None):
     init_tasks(app)
     from settings import init_settings
     init_settings(app)
+    from inbox import init_inbox
+    init_inbox(app)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.7.1")
+        return jsonify(service="sovet", version="0.8.0")
 
     @app.get("/health")
     def health():

@@ -47,7 +47,7 @@ def test_panel_navigation(setup):
     assert page.status_code == 200
     assert 'class="sidebar"' in page.text and 'class="tabbar"' in page.text
     assert 'aria-current="page"' in page.text
-    assert 'Раздел в разработке' in page.text
+    assert 'Нет новых уведомлений' in page.text
     assert 'Участники и приглашения' not in page.text
     for section in ("inbox", "tasks", "boards", "more", "settings", "profile"):
         assert c.get(f"/workspace/{org}/{section}").status_code == 200

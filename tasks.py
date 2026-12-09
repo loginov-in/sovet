@@ -84,6 +84,8 @@ def save_task(org, task=None):
         fields, ids = parse_task(org)
     except (ValueError, OverflowError):
         return form_context(org, task, "Проверьте введённые данные и ответственных.", request.form), 400
+    previous = set(db.session.scalars(select(TaskAssignee.user_id).where(
+        TaskAssignee.task_id == task.id, TaskAssignee.organization_id == org)).all()) if task else set()
     if task is None:
         task = Task(organization_id=org, **fields)
         db.session.add(task)
@@ -93,6 +95,8 @@ def save_task(org, task=None):
             setattr(task, k, v)
         db.session.execute(delete(TaskAssignee).where(TaskAssignee.task_id == task.id, TaskAssignee.organization_id == org))
     db.session.add_all([TaskAssignee(task_id=task.id, organization_id=org, user_id=uid) for uid in ids])
+    from inbox import notify
+    notify(org, ids - previous, "Новое поручение: " + task.title, "task", task.id)
     try:
         db.session.commit()
     except IntegrityError:
