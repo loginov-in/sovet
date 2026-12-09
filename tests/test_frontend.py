@@ -68,6 +68,11 @@ def test_static_assets_and_cache(setup):
     c = signed_in(app)
     assert c.get("/static/panel.css").status_code == 200
     assert c.get("/static/panel.js").status_code == 200
+    motion = c.get("/static/motion.css")
+    assert motion.status_code == 200
+    assert "prefers-reduced-motion" in motion.text
+    assert "/static/motion.css" in c.get(f"/workspace/{org}").text
+    assert "/static/motion.css" in app.test_client().get("/login").text
     response = c.get(f"/workspace/{org}/profile")
     assert response.headers["Cache-Control"] == "no-store"
     assert "default-src 'self'" in response.headers["Content-Security-Policy"]
