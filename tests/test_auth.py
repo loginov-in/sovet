@@ -6,7 +6,10 @@ from flask_migrate import upgrade, downgrade
 from sqlalchemy import select
 from werkzeug.security import check_password_hash
 from app import create_app, db
-from models import User
+from models import User, Organization, Invitation, utcnow
+from datetime import timedelta
+import hashlib
+import secrets
 
 PASSWORD = "a-long-test-password"
 
@@ -35,31 +38,41 @@ def post(client, path, **data):
     return client.post(path, data={"csrf_token": token, **data})
 
 
-def register(client, email="test@example.com"):
-    return post(client, "/register", email=email, password=PASSWORD, password_confirm=PASSWORD)
+def register(client, email="test-user"):
+    raw = secrets.token_urlsafe(24)
+    with client.application.app_context():
+        org = db.session.scalar(select(Organization))
+        if not org:
+            org = Organization(name="Test", slug="test")
+            db.session.add(org)
+            db.session.flush()
+        db.session.add(Invitation(organization_id=org.id, code_hash=hashlib.sha256(raw.encode()).hexdigest(),
+            role="member", expires_at=utcnow()+timedelta(hours=1), max_uses=1))
+        db.session.commit()
+    return post(client, "/register", login=email, code=raw, password=PASSWORD, password_confirm=PASSWORD)
 
 
 def test_registration_login_logout(client):
     assert register(client).status_code == 302
     with client.application.app_context():
         user = db.session.scalar(select(User))
-        assert user.email == "test@example.com"
+        assert user.email == "test-user"
         assert user.password_hash != PASSWORD
         assert check_password_hash(user.password_hash, PASSWORD)
     assert client.get("/workspace").status_code == 200
     assert client.get("/logout").status_code == 405
     assert post(client, "/logout").status_code == 302
     assert client.get("/workspace").status_code == 302
-    assert post(client, "/login", email="TEST@example.com", password=PASSWORD).status_code == 302
+    assert post(client, "/login", email="TEST-USER", password=PASSWORD).status_code == 302
     assert client.get("/workspace").status_code == 200
 
 
 def test_csrf(client):
-    assert client.post("/login", data={"email": "test@example.com", "password": PASSWORD}).status_code == 400
+    assert client.post("/login", data={"email": "test-user", "password": PASSWORD}).status_code == 400
 
 
 def test_invalid_registration(client):
-    response = post(client, "/register", email="test@example.com", password="short", password_confirm="short")
+    response = post(client, "/register", login="test-user", password="short", password_confirm="short")
     assert "12" in response.text
     with client.application.app_context():
         assert db.session.scalar(select(User)) is None
@@ -68,7 +81,7 @@ def test_invalid_registration(client):
 def test_duplicate_email(client):
     register(client)
     assert post(client, "/logout").status_code == 302
-    response = register(client, "TEST@example.com")
+    response = register(client, "TEST-USER")
     assert response.status_code == 200
     with client.application.app_context():
         assert len(db.session.scalars(select(User)).all()) == 1
@@ -76,9 +89,9 @@ def test_duplicate_email(client):
 
 def test_bad_password_and_limit(client):
     for _ in range(8):
-        response = post(client, "/login", email="test@example.com", password="wrong")
+        response = post(client, "/login", email="test-user", password="wrong")
         assert "Неверная" in response.text
-    assert post(client, "/login", email="test@example.com", password="wrong").status_code == 429
+    assert post(client, "/login", email="test-user", password="wrong").status_code == 429
 
 
 def test_protected_workspace(client):

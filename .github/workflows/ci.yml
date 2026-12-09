@@ -76,5 +76,6 @@ jobs:
           export DATABASE_URL=sqlite:////tmp/sovet-browser.db
           export SESSION_COOKIE_SECURE=false
           flask --app app:create_app db upgrade
+          printf 'browser-password-1234\nbrowser-password-1234\n' | flask --app app:create_app create-account --login browser-user
           gunicorn --bind 127.0.0.1:8000 'app:create_app()' &
           python tests/browser_smoke.py

@@ -14,10 +14,9 @@ else:
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 390, "height": 844})
-    page.goto("http://127.0.0.1:8000/register")
-    page.locator("#email").fill("browser@example.com")
+    page.goto("http://127.0.0.1:8000/login")
+    page.locator("#login").fill("browser-user")
     page.locator("#password").fill("browser-password-1234")
-    page.locator("#password_confirm").fill("browser-password-1234")
     page.locator("button[type=submit]").click()
     page.wait_for_url("**/workspace")
     page.locator("button", has_text="Выйти").click()

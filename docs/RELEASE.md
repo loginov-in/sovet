@@ -2,7 +2,7 @@
 
 [Русская версия](RELEASE.ru.md)
 
-Not approved for real student data yet. Public release requires email verification or an administrator-provisioned identity flow, password recovery, a privacy and retention policy, administrative audit logging, independent security review, verified backup/restore and browser acceptance testing.
+Not approved for real student data yet. Public release requires validation of the administrator-provisioned identity flow, password recovery, a privacy and retention policy, administrative audit logging, independent security review, verified backup/restore and browser acceptance testing.
 
 ## Deployment on a separate test server
 
