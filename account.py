@@ -71,7 +71,7 @@ def init_account(app):
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Content-Security-Policy",
                                     "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-        if request.endpoint in {"login", "register", "workspace", "logout"}:
+        if current_user.is_authenticated or request.endpoint in {"login", "register", "workspace", "logout"}:
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -124,11 +124,6 @@ def init_account(app):
                     login_user(user)
                     return redirect(url_for("workspace"))
         return render_template("register.html", error=error)
-
-    @app.get("/workspace")
-    @login_required
-    def workspace():
-        return render_template("workspace.html")
 
     @app.post("/logout")
     @login_required

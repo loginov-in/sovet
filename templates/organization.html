@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ organization.name }} — SOVET{% endblock %}
+{% block content %}
+<h1>{{ organization.name }}</h1>
+<p class="hint">Рабочее пространство · {{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</p>
+<p class="empty">Рабочие инструменты появятся после реализации прав доступа.</p>
+<a class="switch-link" href="{{ url_for('workspace') }}">Сменить пространство</a>
+<form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="secondary">Выйти</button>
+</form>
+{% endblock %}

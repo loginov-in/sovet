@@ -3,7 +3,20 @@
 {% block content %}
 <h1>Рабочие пространства</h1>
 <p class="hint">{{ current_user.email }}</p>
-<p>Подключение школ и приглашения появятся на следующем этапе разработки.</p>
+<div class="spaces">
+{% for org, role in spaces %}
+<form method="post" action="{{ url_for('select_workspace', organization_id=org.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="space" type="submit">
+        <span class="space-icon" aria-hidden="true">{{ org.name[:1] }}</span>
+        <span class="space-info"><strong>{{ org.name }}</strong><small>{{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</small></span>
+        <span aria-hidden="true">›</span>
+    </button>
+</form>
+{% else %}
+<p class="empty">У вас пока нет рабочих пространств. Подключение по приглашению появится на следующем этапе.</p>
+{% endfor %}
+</div>
 <form method="post" action="{{ url_for('logout') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="secondary">Выйти</button>

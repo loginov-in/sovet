@@ -18,3 +18,5 @@ button:hover{background:#5235d8}
 .footer{text-align:center;margin-top:24px}
 .error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px;line-height:1.5}
 @media(max-width:480px){body{background:white;align-items:start;padding-top:64px}.brand{margin-bottom:32px}}
+
+.spaces{display:grid;gap:10px;margin:20px 0}.space{display:flex;align-items:center;text-align:left;gap:12px;background:white;color:#0b0b0f;border:1px solid #e5e7eb;padding:12px;margin:0;width:100%}.space:hover{background:#f2efff;border-color:#6c4eff}.space-icon{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;background:#ede9ff;color:#5235d8;border-radius:8px}.space-info{flex:1;min-width:0;overflow-wrap:anywhere}.space-info small{display:block;color:#6b7280;font-weight:400;margin-top:4px}.empty{padding:16px;background:white;border:1px solid #e5e7eb;border-radius:8px;color:#52525b;line-height:1.5}.switch-link{display:block;margin:20px 0;text-align:center}

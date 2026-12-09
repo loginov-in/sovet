@@ -1,0 +1,121 @@
+import os
+import re
+
+import pytest
+from flask_migrate import upgrade, downgrade
+from sqlalchemy import select
+from werkzeug.security import generate_password_hash
+
+from app import create_app, db
+from models import Membership, Organization, User
+
+PASSWORD = "test-password-1234"
+
+
+@pytest.fixture
+def setup():
+    app = create_app({
+        "TESTING": True, "SECRET_KEY": "test-only",
+        "SESSION_COOKIE_SECURE": False,
+        "SQLALCHEMY_DATABASE_URI": os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:"),
+    })
+    with app.app_context():
+        upgrade()
+        user = User(email="first@example.com", password_hash=generate_password_hash(PASSWORD))
+        other = User(email="other@example.com", password_hash=generate_password_hash(PASSWORD))
+        a = Organization(name="Alpha school", slug="alpha")
+        b = Organization(name="Beta school", slug="beta")
+        c = Organization(name="Private school", slug="private")
+        db.session.add_all([user, other, a, b, c])
+        db.session.flush()
+        db.session.add_all([
+            Membership(user_id=user.id, organization_id=a.id, role="owner"),
+            Membership(user_id=user.id, organization_id=b.id, role="member"),
+            Membership(user_id=other.id, organization_id=c.id, role="owner"),
+        ])
+        db.session.commit()
+        ids = (user.id, a.id, b.id, c.id)
+    try:
+        yield app, ids
+    finally:
+        with app.app_context():
+            db.session.rollback()
+            db.session.remove()
+            downgrade(revision="base")
+
+
+def token(client, path):
+    return re.search(r'name="csrf_token" value="([^"]+)"', client.get(path).text).group(1)
+
+
+def sign_in(app):
+    client = app.test_client()
+    response = client.post("/login", data={"csrf_token": token(client, "/login"),
+                                           "email": "first@example.com", "password": PASSWORD})
+    assert response.status_code == 302
+    return client
+
+
+def test_workspace_list_is_scoped(setup):
+    app, _ = setup
+    page = sign_in(app).get("/workspace").text
+    assert "Alpha school" in page and "Beta school" in page
+    assert "Private school" not in page
+
+
+def test_switch_spaces(setup):
+    app, (_, a, b, _) = setup
+    client = sign_in(app)
+    for org in (a, b):
+        response = client.post(f"/workspace/{org}/select", data={"csrf_token": token(client, "/workspace")})
+        assert response.status_code == 302
+        assert client.get(response.location).status_code == 200
+        with client.session_transaction() as session:
+            assert session["organization_id"] == org
+
+
+def test_cross_tenant_access_denied(setup):
+    app, (_, a, _, c) = setup
+    client = sign_in(app)
+    assert client.get(f"/workspace/{c}").status_code == 404
+    assert client.post(f"/workspace/{c}/select", data={"csrf_token": token(client, "/workspace")}).status_code == 404
+    with client.session_transaction() as session:
+        session["organization_id"] = c
+    assert client.get(f"/workspace/{c}").status_code == 404
+    assert client.get(f"/workspace/{a}").status_code == 200
+
+
+def test_revoked_membership_denied(setup):
+    app, (user, a, _, _) = setup
+    client = sign_in(app)
+    client.post(f"/workspace/{a}/select", data={"csrf_token": token(client, "/workspace")})
+    with app.app_context():
+        db.session.delete(db.session.get(Membership, (user, a)))
+        db.session.commit()
+    assert client.get(f"/workspace/{a}").status_code == 404
+    assert client.get("/workspace").status_code == 200
+    with client.session_transaction() as session:
+        assert "organization_id" not in session
+
+
+def test_anonymous_and_csrf(setup):
+    app, (_, a, _, _) = setup
+    assert app.test_client().get(f"/workspace/{a}").status_code == 302
+    assert sign_in(app).post(f"/workspace/{a}/select").status_code == 400
+
+
+def test_cli_creates_owner_atomically(setup):
+    app, (user, _, _, _) = setup
+    args = ["create-organization", "--name", "New school", "--slug", "new-school",
+            "--owner-email", "first@example.com"]
+    runner = app.test_cli_runner()
+    assert runner.invoke(args=args).exit_code == 0
+    assert runner.invoke(args=args).exit_code != 0
+    with app.app_context():
+        org = db.session.scalar(select(Organization).where(Organization.slug == "new-school"))
+        assert db.session.get(Membership, (user, org.id)).role == "owner"
+    bad = runner.invoke(args=["create-organization", "--name", "Orphan", "--slug", "orphan",
+                              "--owner-email", "missing@example.com"])
+    assert bad.exit_code != 0
+    with app.app_context():
+        assert db.session.scalar(select(Organization).where(Organization.slug == "orphan")) is None

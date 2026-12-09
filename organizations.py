@@ -1,0 +1,81 @@
+import re
+from functools import wraps
+
+import click
+from flask import abort, g, redirect, render_template, session, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from account import normalize_email
+from app import db
+from models import Membership, Organization, User
+
+
+def organization_required(view):
+    @wraps(view)
+    @login_required
+    def wrapped(organization_id, *args, **kwargs):
+        membership = db.session.get(Membership, (current_user.id, organization_id))
+        if membership is None:
+            abort(404)
+        organization = db.session.get(Organization, organization_id)
+        if organization is None:
+            abort(404)
+        g.organization = organization
+        g.membership = membership
+        return view(organization_id, *args, **kwargs)
+    return wrapped
+
+
+def init_organizations(app):
+    @app.get("/workspace")
+    @login_required
+    def workspace():
+        spaces = db.session.execute(
+            select(Organization, Membership.role)
+            .join(Membership, Membership.organization_id == Organization.id)
+            .where(Membership.user_id == current_user.id)
+            .order_by(Organization.name, Organization.id)
+        ).all()
+        active = session.get("organization_id")
+        if active not in {org.id for org, _ in spaces}:
+            session.pop("organization_id", None)
+        return render_template("workspace.html", spaces=spaces)
+
+    @app.post("/workspace/<int:organization_id>/select")
+    @organization_required
+    def select_workspace(organization_id):
+        session["organization_id"] = organization_id
+        return redirect(url_for("organization_home", organization_id=organization_id))
+
+    @app.get("/workspace/<int:organization_id>")
+    @organization_required
+    def organization_home(organization_id):
+        return render_template("organization.html", organization=g.organization,
+                               role=g.membership.role)
+
+    @app.cli.command("create-organization")
+    @click.option("--name", required=True)
+    @click.option("--slug", required=True)
+    @click.option("--owner-email", required=True)
+    def create_organization(name, slug, owner_email):
+        name = name.strip()
+        if not 1 <= len(name) <= 200:
+            raise click.ClickException("Name must contain 1–200 characters.")
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) > 100:
+            raise click.ClickException("Use a lowercase slug with letters, digits and hyphens.")
+        email = normalize_email(owner_email)
+        owner = db.session.scalar(select(User).where(User.email == email)) if email else None
+        if owner is None:
+            raise click.ClickException("Owner account not found. Register it first.")
+        org = Organization(name=name, slug=slug)
+        try:
+            db.session.add(org)
+            db.session.flush()
+            db.session.add(Membership(user_id=owner.id, organization_id=org.id, role="owner"))
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            raise click.ClickException("Organization could not be created; slug may already exist.")
+        click.echo(f"Created organization {org.slug} (id={org.id}).")

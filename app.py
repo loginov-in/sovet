@@ -29,10 +29,12 @@ def create_app(config=None):
     migrate.init_app(app, db)
     from account import init_account
     init_account(app)
+    from organizations import init_organizations
+    init_organizations(app)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.3.0")
+        return jsonify(service="sovet", version="0.4.0")
 
     @app.get("/health")
     def health():
