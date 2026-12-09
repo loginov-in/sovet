@@ -7,7 +7,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from account import normalize_email
+from account import normalize_identifier
 from app import db
 from models import Membership, Organization, User
 
@@ -75,14 +75,14 @@ def init_organizations(app):
     @app.cli.command("create-organization")
     @click.option("--name", required=True)
     @click.option("--slug", required=True)
-    @click.option("--owner-email", required=True)
+    @click.option("--owner-login", "--owner-email", "owner_email", required=True)
     def create_organization(name, slug, owner_email):
         name = name.strip()
         if not 1 <= len(name) <= 200:
             raise click.ClickException("Name must contain 1–200 characters.")
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) > 100:
             raise click.ClickException("Use a lowercase slug with letters, digits and hyphens.")
-        email = normalize_email(owner_email)
+        email = normalize_identifier(owner_email)
         owner = db.session.scalar(select(User).where(User.email == email)) if email else None
         if owner is None:
             raise click.ClickException("Owner account not found. Register it first.")

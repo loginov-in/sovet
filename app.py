@@ -23,12 +23,6 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv('SESSION_COOKIE_SECURE', 'true').lower() != 'false',
         MAX_CONTENT_LENGTH=32 * 1024,
-        REQUIRE_EMAIL_VERIFICATION=os.getenv("REQUIRE_EMAIL_VERIFICATION") == "true",
-        SMTP_HOST=os.getenv("SMTP_HOST", ""),
-        SMTP_PORT=int(os.getenv("SMTP_PORT", "465")),
-        SMTP_FROM=os.getenv("SMTP_FROM", ""),
-        SMTP_USER=os.getenv("SMTP_USER", ""),
-        SMTP_PASSWORD=os.getenv("SMTP_PASSWORD", ""),
         PRODUCTION=os.getenv('SOVET_ENV') == 'production',
         TRUSTED_PROXY_HOPS=int(os.getenv('TRUSTED_PROXY_HOPS', '0')),
         TRUSTED_HOSTS=[h.strip() for h in os.getenv('TRUSTED_HOSTS', '').split(',') if h.strip()] or None,
@@ -39,9 +33,6 @@ def create_app(config=None):
     if not app.config["SECRET_KEY"] or not app.config["SQLALCHEMY_DATABASE_URI"]:
         raise RuntimeError("SECRET_KEY and DATABASE_URL are required")
     if app.config["PRODUCTION"]:
-        app.config["REQUIRE_EMAIL_VERIFICATION"] = True
-        if not app.config["SMTP_HOST"] or not app.config["SMTP_FROM"]:
-            raise RuntimeError("Production requires SMTP configuration")
         if len(app.config["SECRET_KEY"]) < 32 or not app.config["SESSION_COOKIE_SECURE"] or not app.config["TRUSTED_HOSTS"]:
             raise RuntimeError("Production requires a strong secret, secure cookies and TRUSTED_HOSTS")
         if not app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgresql"):
@@ -79,7 +70,7 @@ def create_app(config=None):
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="1.0.0-rc.2")
+        return jsonify(service="sovet", version="1.0.0-rc.3")
 
     @app.get("/health")
     def health():

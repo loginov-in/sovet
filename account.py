@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import time
+import re
 
 from email_validator import EmailNotValidError, validate_email
 from flask import (
@@ -8,14 +9,14 @@ from flask import (
 )
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
-from models import User, LoginAttempt
+from models import User, LoginAttempt, Invitation, Membership, utcnow
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -28,6 +29,15 @@ def normalize_email(value):
         return validate_email(value.strip(), check_deliverability=False).normalized.casefold()
     except EmailNotValidError:
         return None
+
+
+def normalize_login(value):
+    value = value.strip().casefold()
+    return value if re.fullmatch(r"[a-z0-9][a-z0-9_.-]{2,63}", value) else None
+
+
+def normalize_identifier(value):
+    return normalize_login(value) or normalize_email(value)
 
 
 def allow_attempt(scope, identifier, limit):
@@ -61,7 +71,7 @@ def init_account(app):
     def load_user(user_id):
         try:
             user = db.session.get(User, int(user_id))
-            if user is not None and session.get("session_version") == user.session_version and (user.email_verified or not app.config["REQUIRE_EMAIL_VERIFICATION"]):
+            if user is not None and session.get("session_version") == user.session_version:
                 return user
             return None
         except (ValueError, TypeError):
@@ -89,7 +99,7 @@ def init_account(app):
             return redirect(url_for("workspace"))
         error = None
         if request.method == "POST":
-            email = normalize_email(request.form.get("email", ""))
+            email = normalize_identifier(request.form.get("login", request.form.get("email", "")))
             password = request.form.get("password", "")
             ip = request.remote_addr or "unknown"
             if not allow_attempt("login-ip", ip, 50) or not allow_attempt("login-account", email or "invalid", 8):
@@ -97,14 +107,12 @@ def init_account(app):
             user = db.session.scalar(select(User).where(User.email == email)) if email else None
             valid = len(password) <= 128 and check_password_hash(user.password_hash if user else DUMMY_HASH, password)
             if user and valid:
-                if app.config["REQUIRE_EMAIL_VERIFICATION"] and not user.email_verified:
-                    return redirect(url_for("account_code", purpose="verify"))
                 session.clear()
                 login_user(user)
                 session.permanent = True
                 session['session_version'] = user.session_version
                 return redirect(url_for("workspace"))
-            error = "Неверная почта или пароль."
+            error = "Неверный логин или пароль."
         return render_template("login.html", error=error)
 
     @app.route("/register", methods=["GET", "POST"])
@@ -141,6 +149,49 @@ def init_account(app):
                     session.permanent = True
                     session['session_version'] = user.session_version
                     return redirect(url_for("workspace"))
+        return render_template("register.html", error=error)
+
+    @app.post("/logout")
+    @login_required
+    def logout():
+        logout_user()
+        session.clear()
+        return redirect(url_for("login"))            login = normalize_login(request.form.get("login", ""))
+            password = request.form.get("password", "")
+            code = request.form.get("code", "").strip()
+            if not login:
+                error = "Логин: 3–64 символа, латиница, цифры, точка, дефис или подчёркивание."
+            elif not 12 <= len(password) <= 128:
+                error = "Пароль должен содержать от 12 до 128 символов."
+            elif password != request.form.get("password_confirm", ""):
+                error = "Пароли не совпадают."
+            elif not 1 <= len(code) <= 128:
+                error = "Нужен индивидуальный код регистрации."
+            else:
+                invite = db.session.execute(update(Invitation).where(
+                    Invitation.code_hash == hashlib.sha256(code.encode()).hexdigest(),
+                    Invitation.revoked_at.is_(None), Invitation.expires_at > utcnow(),
+                    Invitation.max_uses == 1, Invitation.use_count == 0,
+                ).values(use_count=1).returning(Invitation.organization_id, Invitation.role)).first()
+                if not invite:
+                    db.session.rollback()
+                    error = "Код недействителен, просрочен или уже использован."
+                else:
+                    user = User(email=login, password_hash=generate_password_hash(password))
+                    db.session.add(user)
+                    try:
+                        db.session.flush()
+                        db.session.add(Membership(user_id=user.id, organization_id=invite.organization_id, role=invite.role))
+                        db.session.commit()
+                    except IntegrityError:
+                        db.session.rollback()
+                        error = "Не удалось создать аккаунт. Выберите другой логин."
+                    else:
+                        session.clear()
+                        login_user(user)
+                        session.permanent = True
+                        session["session_version"] = user.session_version
+                        return redirect(url_for("workspace"))
         return render_template("register.html", error=error)
 
     @app.post("/logout")
