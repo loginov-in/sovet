@@ -1,0 +1,98 @@
+import io
+import os
+import re
+import pytest
+from flask_migrate import upgrade, downgrade
+from PIL import Image
+from werkzeug.security import generate_password_hash
+from app import create_app, db
+from models import User, Organization, Membership, UserAvatar
+
+
+@pytest.fixture
+def setup():
+    app = create_app({"TESTING": True, "SECRET_KEY": "test-only", "SESSION_COOKIE_SECURE": False,
+                      "SQLALCHEMY_DATABASE_URI": os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")})
+    with app.app_context():
+        upgrade()
+        users = [User(email=f"{n}@example.com", password_hash=generate_password_hash("test-password-1234"))
+                 for n in ("owner", "member", "outside")]
+        a, b = Organization(name="A", slug="a"), Organization(name="B", slug="b")
+        db.session.add_all(users + [a, b]); db.session.flush()
+        for u, org, role in [(users[0], a, "owner"), (users[1], a, "member"), (users[2], b, "owner")]:
+            db.session.add(Membership(user_id=u.id, organization_id=org.id, role=role))
+        db.session.commit()
+        ids = a.id, b.id, [u.id for u in users]
+    try:
+        yield app, ids
+    finally:
+        with app.app_context():
+            db.session.rollback(); db.session.remove(); downgrade(revision="base")
+
+
+def token(c, path):
+    return re.search(r'name="csrf_token" value="([^"]+)"', c.get(path).text).group(1)
+
+
+def login(app, name):
+    c = app.test_client()
+    assert c.post("/login", data={"csrf_token": token(c, "/login"), "email": f"{name}@example.com",
+                                  "password": "test-password-1234"}).status_code == 302
+    return c
+
+
+def post(c, path, **data):
+    return c.post(path, data={"csrf_token": token(c, "/workspace"), **data})
+
+
+def test_profile_and_organization(setup):
+    app, (org, _, ids) = setup
+    c = login(app, "owner")
+    path = f"/workspace/{org}/settings"
+    assert post(c, path + "/profile", first_name="Alex", last_name="Example", role="admin").status_code == 303
+    assert "Alex Example" in c.get(path).text
+    assert post(c, path + "/organization", name="New school").status_code == 303
+    assert post(login(app, "member"), path + "/organization", name="Forbidden").status_code == 403
+    with app.app_context():
+        assert db.session.get(User, ids[0]).first_name == "Alex"
+        assert db.session.get(Membership, (ids[0], org)).role == "owner"
+        assert db.session.get(Organization, org).name == "New school"
+
+
+def test_avatar_upload_access_remove(setup):
+    app, (org, other, ids) = setup
+    owner = login(app, "owner")
+    image = io.BytesIO()
+    Image.new("RGB", (800, 600), "red").save(image, "PNG")
+    image.seek(0)
+    path = f"/workspace/{org}/settings/avatar"
+    assert post(owner, path, avatar=(image, "photo.png")).status_code == 303
+    url = f"/workspace/{org}/avatars/{ids[0]}"
+    response = login(app, "member").get(url)
+    assert response.status_code == 200 and response.mimetype == "image/jpeg"
+    assert Image.open(io.BytesIO(response.data)).size == (256, 256)
+    outsider = login(app, "outside")
+    assert outsider.get(url).status_code == 404
+    assert outsider.get(f"/workspace/{other}/avatars/{ids[0]}").status_code == 404
+    assert post(owner, path + "/remove").status_code == 303
+    assert owner.get(url).status_code == 404
+
+
+def test_invalid_avatar_and_csrf(setup):
+    app, (org, _, ids) = setup
+    c = login(app, "owner")
+    path = f"/workspace/{org}/settings/avatar"
+    assert post(c, path, avatar=(io.BytesIO(b"<svg/>"), "fake.png")).status_code == 303
+    assert c.post(path, data={"avatar": (io.BytesIO(b"bad"), "a.png")}).status_code == 400
+    with app.app_context():
+        assert db.session.get(UserAvatar, ids[0]) is None
+
+
+def test_password_change(setup):
+    app, (org, _, ids) = setup
+    c = login(app, "owner")
+    assert post(c, f"/workspace/{org}/settings/password", old_password="test-password-1234",
+                new_password="new-test-password-1234", confirm_password="new-test-password-1234").status_code == 303
+    other = app.test_client()
+    assert other.post("/login", data={"csrf_token": token(other, "/login"), "email": "owner@example.com",
+                                      "password": "new-test-password-1234"}).status_code == 302

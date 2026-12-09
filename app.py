@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import text
@@ -28,6 +28,11 @@ def create_app(config=None):
     import models  # Register model metadata before migration commands.
     migrate.init_app(app, db)
     from account import init_account
+    @app.before_request
+    def upload_limit():
+        if request.endpoint == 'upload_avatar':
+            request.max_content_length = 5 * 1024 * 1024 + 65536
+
     init_account(app)
     from organizations import init_organizations
     init_organizations(app)
@@ -35,10 +40,12 @@ def create_app(config=None):
     init_permissions(app)
     from tasks import init_tasks
     init_tasks(app)
+    from settings import init_settings
+    init_settings(app)
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="0.7.0")
+        return jsonify(service="sovet", version="0.7.1")
 
     @app.get("/health")
     def health():

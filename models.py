@@ -17,6 +17,17 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(254), nullable=False, unique=True)
     password_hash = db.Column(db.String(512), nullable=False)
+    first_name = db.Column(db.String(80), nullable=False, default="")
+    last_name = db.Column(db.String(80), nullable=False, default="")
+    avatar = db.relationship("UserAvatar", uselist=False, lazy="select")
+
+    @property
+    def display_name(self):
+        return " ".join(filter(None, (self.first_name, self.last_name))) or self.email
+
+    @property
+    def initials(self):
+        return ((self.first_name[:1] + self.last_name[:1]) or self.email[:1]).upper()
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -101,3 +112,9 @@ class TaskAssignee(db.Model):
         db.ForeignKeyConstraint(["task_id", "organization_id"], ["tasks.id", "tasks.organization_id"], ondelete="CASCADE", name="fk_assignee_task_tenant"),
         db.ForeignKeyConstraint(["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"], ondelete="CASCADE", name="fk_assignee_member_tenant"),
     )
+
+
+class UserAvatar(db.Model):
+    __tablename__ = "user_avatars"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)

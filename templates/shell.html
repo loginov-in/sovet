@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}SOVET{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='settings.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
@@ -20,6 +21,7 @@
 {% else %}<path d="m8 5 7 7-7 7"/>{% endif %}
 </svg>
 {% endmacro %}
+{% macro person_avatar(user, extra='') %}<span class="avatar {{ extra }}">{% if user.avatar %}<img src="{{ url_for('avatar_image', organization_id=organization.id, user_id=user.id) }}" alt="" width="256" height="256">{% else %}{{ user.initials }}{% endif %}</span>{% endmacro %}
 {% set active = section|default('home') %}
 {% if request.endpoint in ['members','create_invitation'] %}{% set active = 'members' %}{% endif %}
 {% set navigation = [('home','Главная'),('inbox','Входящие'),('tasks','Поручения'),('boards','Доски'),('more','Ещё')] %}
@@ -38,10 +40,10 @@
 {% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
 {{ nav_link('settings','Настройки') }}
 </nav>
-<div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}"><span class="avatar">{{ current_user.email[:1]|upper }}</span><span class="truncate"><strong>Мой профиль</strong><small>{{ current_user.email }}</small></span></a></div>
+<div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}<span class="truncate"><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span></a></div>
 </aside>
 <div class="main-frame">
-<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="avatar top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ current_user.email[:1]|upper }}</a></header>
+<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
 <main class="content" id="main">{% block content %}{% endblock %}</main>
 </div>
 <nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>
