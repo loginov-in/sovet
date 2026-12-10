@@ -104,8 +104,19 @@ def init_organizations(app):
         ).where(Task.organization_id == organization_id, Board.name == "Новый год 2027").group_by(Task.status)).all())
         tasks = db.session.scalars(query.order_by(Task.due_date.asc().nulls_last(), Task.id.desc()).limit(30)).all()
         board = db.session.scalar(select(Board).where(Board.organization_id == organization_id, Board.name == "Новый год 2027").order_by(Board.id))
-        return render_template("newyear.html", organization=g.organization, role=g.membership.role,
-                               section="newyear", tasks=tasks, counts=counts, board=board)
+        from datetime import datetime, timezone, timedelta
+        from models import TaskAssignee
+        msk = timezone(timedelta(hours=3))
+        start, end = datetime(2026, 1, 1, tzinfo=msk), datetime(2027, 1, 1, tzinfo=msk)
+        scope = (Task.organization_id == organization_id, Task.created_at >= start, Task.created_at < end)
+        year_total = db.session.scalar(select(func.count(Task.id)).where(*scope))
+        year_done = db.session.scalar(select(func.count(Task.id)).where(*scope, Task.status == "done"))
+        my_year_done = db.session.scalar(select(func.count(Task.id)).where(*scope, Task.status == "done",
+            select(TaskAssignee.task_id).where(TaskAssignee.task_id == Task.id, TaskAssignee.user_id == current_user.id).exists()))
+        template = "newyear_fragment.html" if request.args.get("fragment") == "1" else "newyear.html"
+        return render_template(template, organization=g.organization, role=g.membership.role,
+                               section="newyear", tasks=tasks, counts=counts, board=board,
+                               year_total=year_total, year_done=year_done, my_year_done=my_year_done)
 
     @app.post("/workspace/<int:organization_id>/newyear/board")
     @organization_required
