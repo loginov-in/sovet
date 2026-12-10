@@ -83,7 +83,7 @@ with sync_playwright() as p:
     page.locator('#winter-dialog [data-we-scene="4"]').wait_for()
     assert '1 из 3' in page.locator('#winter-dialog [data-we-progress]').inner_text()
     page.keyboard.press("Escape")
-    assert not page.locator("#winter-dialog").is_visible()
+    page.locator("#winter-dialog").wait_for(state="hidden")
 
     page.goto("http://127.0.0.1:8000/workspace")
     page.locator("button", has_text="Выйти").click()
