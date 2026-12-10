@@ -155,3 +155,36 @@ def test_workspace_creation_opt_in(setup):
     with app.app_context():
         org = db.session.scalar(select(Organization).where(Organization.slug == "self-service"))
         assert db.session.get(Membership, (uid, org.id)).role == "owner"
+
+
+def test_position_editor_atomic_and_scoped(setup):
+    from models import CouncilPosition, CouncilAssignment
+    app, (uid, a, b, c) = setup
+    client = sign_in(app)
+    csrf = token(client, "/workspace")
+    def post(path, **data):
+        return client.post(path, data={"csrf_token": csrf, **data})
+    assert post(f"/workspace/{a}/council-settings", template="simple").status_code == 303
+    with app.app_context():
+        other = db.session.scalar(select(User).where(User.email == "other@example.com"))
+        other_id = other.id
+        db.session.add(Membership(user_id=other_id, organization_id=a, role="member"))
+        pid = db.session.scalar(select(CouncilPosition.id).where(CouncilPosition.organization_id == a).order_by(CouncilPosition.id))
+        db.session.commit()
+    path = f"/workspace/{a}/council/positions/{pid}"
+    assert post(path, name="Советник", user_ids=[uid, other_id]).status_code == 303
+    with app.app_context():
+        assert db.session.get(CouncilPosition, pid).name == "Советник"
+        assert db.session.get(CouncilAssignment, (pid, uid)) is not None
+        assert db.session.get(CouncilAssignment, (pid, other_id)) is not None
+    assert post(path, name="Не сохранять", user_ids=[999999]).status_code == 404
+    with app.app_context():
+        assert db.session.get(CouncilPosition, pid).name == "Советник"
+    assert post(f"/workspace/{b}/council/positions/{pid}", name="Чужая").status_code == 403
+    assert post(path, name="Советник", user_ids=[other_id]).status_code == 303
+    with app.app_context():
+        assert db.session.get(CouncilAssignment, (pid, uid)) is None
+        assert db.session.get(CouncilAssignment, (pid, other_id)) is not None
+    assert post(path, name="Советник").status_code == 303
+    with app.app_context():
+        assert db.session.get(CouncilAssignment, (pid, other_id)) is None

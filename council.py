@@ -166,8 +166,33 @@ def init_council(app):
         manager(organization_id)
         require_enabled(organization_id)
         pos = owned(CouncilPosition, organization_id, position_id)
-        pos.name = valid_name()
-        return finish(organization_id, "council.position.rename", position_id)
+        name = valid_name()
+        raw_ids = request.form.getlist("user_ids")
+        if len(raw_ids) > 500:
+            abort(400)
+        try:
+            selected = {int(value) for value in raw_ids}
+        except ValueError:
+            abort(400)
+        if selected:
+            allowed = set(db.session.scalars(select(Membership.user_id).where(
+                Membership.organization_id == organization_id,
+                Membership.user_id.in_(selected))).all())
+            if allowed != selected:
+                abort(404)
+        existing = set(db.session.scalars(select(CouncilAssignment.user_id).where(
+            CouncilAssignment.organization_id == organization_id,
+            CouncilAssignment.position_id == position_id)).all())
+        pos.name = name
+        removed = existing - selected
+        if removed:
+            db.session.execute(delete(CouncilAssignment).where(
+                CouncilAssignment.organization_id == organization_id,
+                CouncilAssignment.position_id == position_id,
+                CouncilAssignment.user_id.in_(removed)))
+        db.session.add_all([CouncilAssignment(position_id=position_id, user_id=uid,
+            organization_id=organization_id) for uid in selected - existing])
+        return finish(organization_id, "council.position.update", position_id)
 
     @app.post("/workspace/<int:organization_id>/council/positions/<int:position_id>/delete")
     @organization_required
