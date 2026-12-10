@@ -6,7 +6,7 @@
   <div><h1>Главная</h1><p>{{ organization.name }} · Рабочее пространство</p></div>
   <div class="dashboard-actions">
     {% if role in ('owner','admin') %}<a class="dashboard-secondary" href="{{ url_for('task_new', organization_id=organization.id) }}">Создать поручение</a>{% endif %}
-    <a class="primary-link" href="{{ url_for('approval_new', organization_id=organization.id) }}">+ Новая заявка</a>
+    <a class="primary-link" href="{{ url_for('approval_new', organization_id=organization.id) }}">{{ icon('add') }} Новая заявка</a>
   </div>
 </header>
 <div class="dashboard-grid">

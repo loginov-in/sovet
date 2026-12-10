@@ -30,3 +30,5 @@
 @media(max-width:1050px){.dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:850px){.dashboard-heading{display:block;margin-bottom:20px}.dashboard-actions{display:grid;grid-template-columns:1fr;margin-top:16px}.dashboard-actions .primary-link{grid-row:1}.dashboard-grid,.dashboard-stack{gap:13px}.dashboard-panel{padding:16px}.dashboard-task{min-height:64px}.dashboard-panel .section-heading{gap:4px}.dashboard-panel .section-heading a{font-size:12px}.dashboard-admin{margin-top:13px}}
 @media(prefers-reduced-motion:no-preference){.dashboard-task,.dashboard-board,.dashboard-secondary{transition:background-color var(--motion-normal,220ms) ease}}
+
+.dashboard-actions a{gap:6px}

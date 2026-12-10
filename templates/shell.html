@@ -5,24 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}SOVET{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='icons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='settings.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
-{% macro icon(name) %}
-<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-{% if name == 'home' %}<path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7"/>
-{% elif name == 'inbox' %}<path d="M4 4h16l2 12v4H2v-4z M2 16h6l2 2h4l2-2h6"/>
-{% elif name == 'tasks' %}<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8 M14 10h3 M8 15h9"/>
-{% elif name == 'boards' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16 M15 4v16 M6 8h.01 M12 8h.01 M18 8h.01"/>
-{% elif name == 'more' %}<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>
-{% elif name == 'members' %}<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M17 14a5 5 0 0 1 4 5"/>
-{% elif name == 'settings' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"/>
-{% else %}<path d="m8 5 7 7-7 7"/>{% endif %}
-</svg>
-{% endmacro %}
+{% macro icon(name) %}{% set supported = ['home','inbox','tasks','boards','more','members','settings','chevron','add'] %}{% include 'icons/' ~ (name if name in supported else 'chevron') ~ '.svg' %}{% endmacro %}
 {% macro person_avatar(user, extra='') %}<span class="avatar {{ extra }}">{% if user.avatar %}<img src="{{ url_for('avatar_image', organization_id=organization.id, user_id=user.id) }}" alt="" width="256" height="256">{% else %}{{ user.initials }}{% endif %}</span>{% endmacro %}
 {% set active = section|default('home') %}
 {% if request.endpoint in ['members','create_invitation'] %}{% set active = 'members' %}{% endif %}

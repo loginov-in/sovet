@@ -92,3 +92,16 @@ def test_dashboard_actions_are_role_scoped(setup):
         membership.role = "owner"
         db.session.commit()
     assert f'/workspace/{org}/tasks/new' in c.get(f"/workspace/{org}").text
+
+
+def test_local_material_symbols(setup):
+    app, (org, _) = setup
+    c = signed_in(app)
+    page = c.get(f"/workspace/{org}")
+    assert page.status_code == 200
+    assert 'class="material-symbol"' in page.text
+    assert 'viewBox="0 -960 960 960"' in page.text
+    assert 'fill="currentColor"' in page.text
+    assert '/static/icons.css' in page.text
+    assert 'fonts.googleapis.com' not in page.text
+    assert c.get('/static/icons.css').status_code == 200
