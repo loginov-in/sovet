@@ -90,6 +90,40 @@ def init_organizations(app):
                                role=g.membership.role, my_tasks=my_tasks(organization_id),
                                boards=board_list(organization_id))
 
+    @app.get("/workspace/<int:organization_id>/newyear")
+    @organization_required
+    def newyear_page(organization_id):
+        from datetime import date
+        from sqlalchemy import func
+        from models import Task, Board
+        # The named seasonal board is the explicit source of holiday tasks.
+        query = select(Task).join(Board, (Board.id == Task.board_id) &
+            (Board.organization_id == Task.organization_id)).where(
+            Task.organization_id == organization_id, Board.name == "Новый год 2027")
+        counts = dict(db.session.execute(select(Task.status, func.count()).join(
+            Board, (Board.id == Task.board_id) & (Board.organization_id == Task.organization_id)
+        ).where(Task.organization_id == organization_id, Board.name == "Новый год 2027").group_by(Task.status)).all())
+        tasks = db.session.scalars(query.order_by(Task.due_date.asc().nulls_last(), Task.id.desc()).limit(30)).all()
+        board = db.session.scalar(select(Board).where(Board.organization_id == organization_id, Board.name == "Новый год 2027").order_by(Board.id))
+        return render_template("newyear.html", organization=g.organization, role=g.membership.role,
+                               section="newyear", tasks=tasks, counts=counts, board=board)
+
+    @app.post("/workspace/<int:organization_id>/newyear/board")
+    @organization_required
+    def newyear_board(organization_id):
+        from permissions import lock_manager
+        from models import Board
+        from audit import record
+        lock_manager(organization_id)
+        board = db.session.scalar(select(Board).where(Board.organization_id == organization_id, Board.name == "Новый год 2027").order_by(Board.id))
+        if not board:
+            board = Board(organization_id=organization_id, name="Новый год 2027")
+            db.session.add(board)
+            db.session.flush()
+            record(organization_id, "newyear.board.create", board.id)
+            db.session.commit()
+        return redirect(url_for("board_detail", organization_id=organization_id, board_id=board.id), code=303)
+
     @app.get("/workspace/<int:organization_id>/<section>")
     @organization_required
     def organization_section(organization_id, section):

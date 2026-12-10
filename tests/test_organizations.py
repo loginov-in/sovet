@@ -188,3 +188,28 @@ def test_position_editor_atomic_and_scoped(setup):
     assert post(path, name="Советник").status_code == 303
     with app.app_context():
         assert db.session.get(CouncilAssignment, (pid, other_id)) is None
+
+
+def test_newyear_dashboard_scoped(setup):
+    from models import Board, Task
+    app, (_, a, b, c) = setup
+    client = sign_in(app)
+    path = f"/workspace/{a}/newyear"
+    assert client.get(path).status_code == 200
+    assert client.get(f"/workspace/{c}/newyear").status_code == 404
+    assert client.post(path + "/board").status_code == 400
+    csrf = token(client, "/workspace")
+    assert client.post(f"/workspace/{b}/newyear/board", data={"csrf_token":csrf}).status_code == 403
+    for _ in range(2):
+        assert client.post(path+"/board", data={"csrf_token":csrf}).status_code == 303
+    with app.app_context():
+        boards = db.session.scalars(select(Board).where(Board.organization_id == a, Board.name == "Новый год 2027")).all()
+        assert len(boards) == 1
+        other = Board(organization_id=c, name="Новый год 2027")
+        db.session.add(other)
+        db.session.flush()
+        db.session.add_all([Task(organization_id=a,board_id=boards[0].id,title="Local holiday task"), Task(organization_id=c,board_id=other.id,title="Private holiday task")])
+        db.session.commit()
+    html = client.get(path).text
+    assert "Local holiday task" in html
+    assert "Private holiday task" not in html

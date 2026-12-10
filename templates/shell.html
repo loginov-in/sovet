@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static',filename='council.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='winter.css') }}">
 </head>
 {% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set active = section|default('home') %}
@@ -26,13 +27,13 @@
 <body class="panel-body">
 <a class="skip" href="#main">К содержимому</a>
 <aside class="sidebar">
-<a class="wordmark" href="{{ url_for('organization_home', organization_id=organization.id) }}">sovet<span>.</span></a>
+<a class="wordmark" href="{{ url_for('organization_home', organization_id=organization.id) }}">sovet<span>.</span><img class="seasonal-cap" src="{{ url_for('static',filename='winter-cap.svg') }}" alt="" width="29" height="23"></a>
 <a class="workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<span class="truncate"><strong>{{ organization.name }}</strong><small>Рабочее пространство</small></span>{{ icon('chevron') }}</a>
 <nav aria-label="Основная навигация">
 <div class="nav-label">Работа</div>
 {% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
 {% if council_enabled %}<div class="nav-label">Ученический совет</div><a class="nav-link{% if section == 'council' %} active{% endif %}" href="{{ url_for('council_page',organization_id=organization.id) }}">{{ icon('members') }}<span>Структура ШУС</span></a>{% endif %}
-<div class="nav-label">Управление</div>
+<a class="nav-link seasonal-link{% if section == 'newyear' %} active{% endif %}" href="{{ url_for('newyear_page',organization_id=organization.id) }}" {% if section == 'newyear' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg><span>Новый год 2027</span></a><div class="nav-label">Управление</div>
 {% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{% endif %}
 {% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
 {{ nav_link('settings','Настройки') }}

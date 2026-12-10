@@ -15,6 +15,7 @@
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 <script defer src="{{ url_for('static', filename='settings.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='members.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='winter.css') }}">
 </head>
 {% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set selected = 'audit' if request.endpoint == 'audit_page' else 'members' if request.endpoint in ['members','create_invitation'] else 'organization' if section|default('') == 'organization' else tab|default('account') %}
@@ -36,7 +37,7 @@
 <p class="nav-label">SOVET ID</p>
 {{ settings_link('security','Безопасность и вход','security',url_for('settings_page', organization_id=organization.id, tab='security')) }}
 {{ settings_link('totp','Google Authenticator','security',url_for('settings_page', organization_id=organization.id, tab='totp')) }}
-<p class="nav-label">Приложение</p>
+<p class="nav-label">Приложение</p><a class="nav-link seasonal-link{% if section == 'newyear' %} active{% endif %}" href="{{ url_for('newyear_page',organization_id=organization.id) }}" {% if section == 'newyear' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg><span>Новый год 2027</span></a>
 {{ settings_link('appearance','Внешний вид','appearance',url_for('settings_page', organization_id=organization.id, tab='appearance')) }}
 {% if role in ('owner','admin') %}
 <p class="nav-label">Организация</p>

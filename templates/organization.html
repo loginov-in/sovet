@@ -9,6 +9,7 @@
     <a class="primary-link" href="{{ url_for('approval_new', organization_id=organization.id) }}">{{ icon('add') }} Новая заявка</a>
   </div>
 </header>
+<a class="seasonal-home" href="{{ url_for('newyear_page',organization_id=organization.id) }}"><span><strong>Новый год 2027</strong><small>Праздничное пространство вашей команды</small></span><img src="{{ url_for('static',filename='winter-scene.svg') }}" width="116" height="116" alt="">{{ icon('chevron') }}</a>
 <div class="dashboard-grid">
   <section class="panel-section dashboard-panel" aria-labelledby="home-tasks">
     <div class="section-heading"><h2 id="home-tasks">Мои поручения</h2><a href="{{ url_for('task_list', organization_id=organization.id, mine=1) }}">Все поручения {{ icon('chevron') }}</a></div>
