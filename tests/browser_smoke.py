@@ -30,7 +30,7 @@ with sync_playwright() as p:
         for section in ("settings", "inbox", "tasks", "boards", "more"):
             page.goto(base + "/" + section)
             assert page.locator("html").get_attribute("data-theme") == selected
-            expected = "rgb(246, 247, 249)" if selected == "light" else "rgb(20, 20, 25)"
+            expected = ("rgb(255, 255, 255)" if selected == "light" else "rgb(30, 30, 37)") if section == "settings" else ("rgb(246, 247, 249)" if selected == "light" else "rgb(20, 20, 25)")
             assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == expected
     page.unroute("**/static/panel.js")
     page.goto(base + "/settings?tab=appearance")
@@ -46,6 +46,14 @@ with sync_playwright() as p:
     assert not page.locator("#edit-org-name").is_visible()
     page.locator(".settings-return").click()
     page.wait_for_url(base)
+    for width in (320, 390, 430, 768):
+        page.set_viewport_size({"width": width, "height": 844})
+        for path in ("", "/inbox", "/tasks", "/boards", "/more", "/settings", "/organization"):
+            page.goto(base + path)
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, path)
+        page.goto(base + "/more")
+        assert page.get_by_role("link", name="Безопасность и вход").is_visible()
+        assert page.get_by_role("link", name="Моя организация", exact=True).last.is_visible()
     page.goto("http://127.0.0.1:8000/workspace")
     page.locator("button", has_text="Выйти").click()
     page.wait_for_url("**/login")

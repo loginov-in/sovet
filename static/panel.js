@@ -74,3 +74,23 @@
     });
   });
 })();
+
+/* Mobile board: one status at a time; all columns remain available without JS. */
+(() => {
+  const picker = document.getElementById("board-status");
+  if (!picker) return;
+  const wrapper = picker.closest(".board-status-picker");
+  const board = document.querySelector(".kanban");
+  const columns = [...board.querySelectorAll(".kanban-column")];
+  const narrow = matchMedia("(max-width: 850px)");
+  function render() {
+    wrapper.hidden = !narrow.matches;
+    board.classList.toggle("mobile-single-column", narrow.matches);
+    for (const column of columns) {
+      column.hidden = narrow.matches && column.dataset.status !== picker.value;
+    }
+  }
+  picker.addEventListener("change", render);
+  narrow.addEventListener("change", render);
+  render();
+})();

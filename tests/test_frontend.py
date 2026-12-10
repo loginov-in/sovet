@@ -115,3 +115,14 @@ def test_theme_bootstrap_precedes_styles(setup):
     assert script in html
     assert html.index(script) < html.index('/static/panel.css')
     assert c.get('/static/theme-init.js').status_code == 200
+
+
+def test_more_menu_role_boundaries(setup):
+    app, (org, _) = setup
+    c = signed_in(app)
+    page = c.get(f"/workspace/{org}/more")
+    assert page.status_code == 200
+    assert "Безопасность и вход" in page.text
+    assert "Моя организация" not in page.text
+    assert "Журнал действий" not in page.text
+    assert c.get("/static/mobile.css").status_code == 200

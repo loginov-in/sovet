@@ -2,7 +2,7 @@
 <html lang="ru" data-theme="system">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{% block title %}SOVET{% endblock %}</title>
 <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='settings.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
@@ -19,7 +20,7 @@
 {% set navigation = [('home','Главная'),('inbox','Входящие'),('tasks','Поручения'),('boards','Доски'),('more','Ещё')] %}
 {% macro nav_link(key, label) %}
 {% set target = url_for('organization_home', organization_id=organization.id) if key == 'home' else url_for('members', organization_id=organization.id) if key == 'members' else url_for('organization_settings', organization_id=organization.id) if key == 'organization' else url_for('organization_section', organization_id=organization.id, section=key) %}
-<a class="nav-link{% if active == key %} active{% endif %}" href="{{ target }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon('members' if key == 'organization' else key) }}<span>{{ label }}</span>{% if key == "inbox" and inbox_unread %}<span class="unread-badge" aria-label="{{ inbox_unread }} непрочитанных">{{ "99+" if inbox_unread > 99 else inbox_unread }}</span>{% endif %}</a>
+<a class="nav-link{% if active == key %} active{% endif %}" href="{{ target }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == "inbox" and inbox_unread %}<span class="unread-badge" aria-label="{{ inbox_unread }} непрочитанных">{{ "99+" if inbox_unread > 99 else inbox_unread }}</span>{% endif %}</a>
 {% endmacro %}
 <body class="panel-body">
 <a class="skip" href="#main">К содержимому</a>
@@ -30,7 +31,8 @@
 <div class="nav-label">Работа</div>
 {% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
 <div class="nav-label">Управление</div>
-{% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{{ nav_link('members','Участники') }}{% endif %}
+{% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{% endif %}
+{{ nav_link('more','Ещё') }}
 {{ nav_link('settings','Настройки') }}
 </nav>
 <div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}<span class="truncate"><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span></a></div>
