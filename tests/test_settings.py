@@ -150,3 +150,26 @@ def test_settings_sections(setup):
     assert c.get(base + "?tab=bad").status_code == 404
     assert "data-theme-picker" in c.get(base + "?tab=appearance").text
     assert "org-kind" not in c.get(base).text
+
+
+def test_fullscreen_settings_shell(setup):
+    app, (org, _, _) = setup
+    owner = login(app, "owner")
+    member = login(app, "member")
+    base = f"/workspace/{org}"
+    for path in ("/settings", "/settings?tab=security", "/settings?tab=appearance", "/profile", "/organization", "/members", "/audit"):
+        response = owner.get(base + path)
+        assert response.status_code == 200
+        assert 'class="settings-sidebar"' in response.text
+        assert 'class="sidebar"' not in response.text
+        assert 'class="topbar"' not in response.text
+        assert 'class="tabbar"' not in response.text
+        assert "Вернуться в приложение" in response.text
+    page = owner.get(base + "/organization").text
+    assert 'id="edit-org-name"' in page and 'id="edit-org-kind"' in page
+    assert 'id="edit-org-logo"' in page
+    assert post(owner, base + "/settings/organization", kind="gymnasium").status_code == 303
+    with app.app_context():
+        assert db.session.get(Organization, org).name == "A"
+        assert db.session.get(Organization, org).kind == "gymnasium"
+    assert "Моя организация" not in member.get(base + "/settings").text

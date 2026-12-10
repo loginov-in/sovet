@@ -179,7 +179,7 @@ def init_settings(app):
     def save_organization(organization_id):
         if lock_manager(organization_id) != "owner":
             abort(403)
-        name = request.form.get("name", "").strip()
+        name = request.form.get("name", g.organization.name).strip()
         if not 1 <= len(name) <= 200 or any(ord(c) < 32 for c in name):
             abort(400)
         kind = request.form.get("kind", g.organization.kind)

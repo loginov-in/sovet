@@ -13,9 +13,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
-{% macro icon(name) %}{% set supported = ['home','inbox','tasks','boards','more','members','settings','chevron','add'] %}{% include 'icons/' ~ (name if name in supported else 'chevron') ~ '.svg' %}{% endmacro %}
-{% macro org_avatar(extra='') %}<span class="org-avatar {{ extra }}">{% if organization.logo %}<img src="{{ url_for('organization_logo', organization_id=organization.id) }}" alt="" width="256" height="256">{% else %}{{ organization.name[:1] }}{% endif %}</span>{% endmacro %}
-{% macro person_avatar(user, extra='') %}<span class="avatar {{ extra }}">{% if user.avatar %}<img src="{{ url_for('avatar_image', organization_id=organization.id, user_id=user.id) }}" alt="" width="256" height="256">{% else %}{{ user.initials }}{% endif %}</span>{% endmacro %}
+{% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set active = section|default('home') %}
 {% if request.endpoint in ['members','create_invitation'] %}{% set active = 'members' %}{% endif %}
 {% set navigation = [('home','Главная'),('inbox','Входящие'),('tasks','Поручения'),('boards','Доски'),('more','Ещё')] %}

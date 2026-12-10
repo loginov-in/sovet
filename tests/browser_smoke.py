@@ -37,6 +37,15 @@ with sync_playwright() as p:
     page.locator("[data-theme-picker]").select_option("light")
     page.goto(base + "/inbox")
     assert page.locator("html").get_attribute("data-theme") == "light"
+    page.goto(base + "/organization")
+    assert page.locator(".settings-sidebar").count() == 1
+    assert page.locator(".sidebar, .topbar, .tabbar").count() == 0
+    page.get_by_role("button", name="Изменить название", exact=True).click()
+    assert page.locator("#edit-org-name").is_visible()
+    page.keyboard.press("Escape")
+    assert not page.locator("#edit-org-name").is_visible()
+    page.locator(".settings-return").click()
+    page.wait_for_url(base)
     page.goto("http://127.0.0.1:8000/workspace")
     page.locator("button", has_text="Выйти").click()
     page.wait_for_url("**/login")
