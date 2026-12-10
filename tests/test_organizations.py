@@ -119,3 +119,39 @@ def test_cli_creates_owner_atomically(setup):
     assert bad.exit_code != 0
     with app.app_context():
         assert db.session.scalar(select(Organization).where(Organization.slug == "orphan")) is None
+
+
+def test_council_configuration_and_isolation(setup):
+    from models import CouncilUnit, CouncilPosition, CouncilAssignment
+    app, (uid, a, b, c) = setup
+    client = sign_in(app)
+    csrf = token(client, "/workspace")
+    def post(path, **data):
+        return client.post(path, data={"csrf_token":csrf, **data})
+    assert client.get(f"/workspace/{a}/council").status_code == 404
+    assert post(f"/workspace/{b}/council-settings", template="simple").status_code == 403
+    assert post(f"/workspace/{c}/council-settings", template="simple").status_code == 404
+    assert post(f"/workspace/{a}/council-settings", template="simple").status_code == 303
+    assert client.get(f"/workspace/{a}/council").status_code == 200
+    with app.app_context():
+        pos = db.session.scalar(select(CouncilPosition).where(CouncilPosition.organization_id == a).order_by(CouncilPosition.id))
+        pid = pos.id
+    assert post(f"/workspace/{a}/council/positions/{pid}/assign", user_id=uid).status_code == 303
+    assert post(f"/workspace/{a}/council-settings", enabled="0").status_code == 303
+    assert client.get(f"/workspace/{a}/council").status_code == 404
+    assert post(f"/workspace/{a}/council-settings", enabled="1").status_code == 303
+    with app.app_context():
+        assert db.session.get(CouncilAssignment, (pid, uid)) is not None
+        assert db.session.get(Membership, (uid, a)).role == "owner"
+
+
+def test_workspace_creation_opt_in(setup):
+    app, (uid, _, _, _) = setup
+    client = sign_in(app)
+    assert client.get("/workspace/new").status_code == 403
+    app.config["ALLOW_WORKSPACE_CREATION"] = True
+    response = client.post("/workspace/new", data={"csrf_token":token(client,"/workspace/new"),"name":"New school","slug":"self-service","kind":"school","template":"simple"})
+    assert response.status_code == 303
+    with app.app_context():
+        org = db.session.scalar(select(Organization).where(Organization.slug == "self-service"))
+        assert db.session.get(Membership, (uid, org.id)).role == "owner"

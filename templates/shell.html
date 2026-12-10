@@ -30,6 +30,7 @@
 <nav aria-label="Основная навигация">
 <div class="nav-label">Работа</div>
 {% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
+{% if council_enabled %}<div class="nav-label">Ученический совет</div><a class="nav-link{% if section == 'council' %} active{% endif %}" href="{{ url_for('council_page',organization_id=organization.id) }}">{{ icon('members') }}<span>Структура ШУС</span></a>{% endif %}
 <div class="nav-label">Управление</div>
 {% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{% endif %}
 {% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}

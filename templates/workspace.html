@@ -17,6 +17,7 @@
 <p class="empty">У вас пока нет рабочих пространств.</p>
 {% endfor %}
 </div>
+{% if config.ALLOW_WORKSPACE_CREATION %}<p><a class="switch-link" href="{{ url_for('new_workspace') }}">Создать рабочее пространство</a></p>{% endif %}
 <a class="switch-link" href="{{ url_for('join_organization') }}">Присоединиться по коду</a>
 <form method="post" action="{{ url_for('logout') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

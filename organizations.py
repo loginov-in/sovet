@@ -2,14 +2,14 @@ import re
 from functools import wraps
 
 import click
-from flask import abort, g, redirect, render_template, session, url_for
+from flask import abort, g, redirect, render_template, session, url_for, request, current_app
 from flask_login import current_user, login_required
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from account import normalize_identifier
 from app import db
-from models import Membership, Organization, User
+from models import Membership, Organization, User, ORGANIZATION_TYPES
 
 
 def organization_required(view):
@@ -42,6 +42,39 @@ def init_organizations(app):
         if active not in {org.id for org, _ in spaces}:
             session.pop("organization_id", None)
         return render_template("workspace.html", spaces=spaces)
+
+    @app.route("/workspace/new", methods=["GET", "POST"])
+    @login_required
+    def new_workspace():
+        # Self-service creation is explicitly enabled by the platform operator.
+        if not current_app.config.get("ALLOW_WORKSPACE_CREATION"):
+            abort(403)
+        from council import TEMPLATES, seed_structure
+        from account import allow_attempt
+        error = None
+        if request.method == "POST":
+            if not allow_attempt("workspace-create", str(current_user.id), 5):
+                abort(429)
+            name = request.form.get("name", "").strip()
+            slug = request.form.get("slug", "").strip()
+            kind = request.form.get("kind", "school")
+            template = request.form.get("template", "custom")
+            if not 1 <= len(name) <= 200 or any(ord(c) < 32 for c in name) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) > 100 or kind not in ORGANIZATION_TYPES or template not in TEMPLATES:
+                abort(400)
+            org = Organization(name=name, slug=slug, kind=kind)
+            try:
+                db.session.add(org)
+                db.session.flush()
+                db.session.add(Membership(user_id=current_user.id, organization_id=org.id, role="owner"))
+                seed_structure(org.id, template)
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                error = "Не удалось создать пространство. Попробуйте другой идентификатор."
+            else:
+                session["organization_id"] = org.id
+                return redirect(url_for("organization_settings", organization_id=org.id), code=303)
+        return render_template("workspace_new.html", types=ORGANIZATION_TYPES, templates=TEMPLATES, error=error)
 
     @app.post("/workspace/<int:organization_id>/select")
     @organization_required

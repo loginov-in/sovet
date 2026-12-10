@@ -233,3 +233,43 @@ class RecoveryCode(db.Model):
     __tablename__ = "recovery_codes"
     digest = db.Column(db.String(64), primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class CouncilConfig(db.Model):
+    __tablename__ = "council_configs"
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    template = db.Column(db.String(20), nullable=False, default="custom")
+
+
+class CouncilUnit(db.Model):
+    __tablename__ = "council_units"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    __table_args__ = (db.UniqueConstraint("organization_id", "name", name="uq_council_unit_name"),
+                      db.UniqueConstraint("id", "organization_id", name="uq_council_unit_tenant"))
+
+
+class CouncilPosition(db.Model):
+    __tablename__ = "council_positions"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    unit_id = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["unit_id", "organization_id"], ["council_units.id", "council_units.organization_id"], ondelete="CASCADE", name="fk_position_unit_tenant"),
+        db.UniqueConstraint("unit_id", "name", name="uq_council_position_name"),
+        db.UniqueConstraint("id", "organization_id", name="uq_council_position_tenant"),
+    )
+
+
+class CouncilAssignment(db.Model):
+    __tablename__ = "council_assignments"
+    position_id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["position_id", "organization_id"], ["council_positions.id", "council_positions.organization_id"], ondelete="CASCADE", name="fk_council_assignment_position"),
+        db.ForeignKeyConstraint(["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"], ondelete="CASCADE", name="fk_council_assignment_member"),
+    )

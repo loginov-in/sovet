@@ -1,0 +1,26 @@
+{% extends "shell.html" %}
+{% block title %}Ученический совет — SOVET{% endblock %}{% block crumb %}Ученический совет{% endblock %}
+{% block content %}
+{% set manage = role in ('owner','admin') %}
+<header class="page-heading heading-row"><div><h1>Ученический совет</h1><p>Структура и состав · {{ organization.name }}</p></div>{% if manage %}<button type="button" data-dialog-open="new-unit">+ Подразделение</button>{% endif %}</header>
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% for unit in units %}
+<section class="panel-section"><div class="heading-row"><h2>{{ unit.name }}</h2>{% if manage %}<button type="button" class="secondary" data-dialog-open="unit-{{ unit.id }}">Управление</button>{% endif %}</div>
+{% for pos in by_unit[unit.id] %}
+<div class="preference-row"><div><strong>{{ pos.name }}</strong>{% for person in by_position[pos.id] %}<div class="member-person">{{ person_avatar(person) }}<span>{{ person.display_name }}</span></div>{% else %}<p>Вакантно</p>{% endfor %}</div>
+{% if manage %}<button type="button" class="secondary" data-dialog-open="position-{{ pos.id }}">Изменить</button>{% endif %}</div>
+{% if manage %}<dialog class="settings-dialog" id="position-{{ pos.id }}"><h2>{{ pos.name }}</h2>
+<form method="post" action="{{ url_for('council_position_edit',organization_id=organization.id,position_id=pos.id) }}">{{ csrf() }}<label>Название должности<input name="name" value="{{ pos.name }}" maxlength="120" required></label><button>Сохранить</button></form>
+<form method="post" action="{{ url_for('council_assign',organization_id=organization.id,position_id=pos.id) }}">{{ csrf() }}<label>Назначить участника<select name="user_id" required>{% for person in people %}<option value="{{ person.id }}">{{ person.display_name }}</option>{% endfor %}</select></label><button>Назначить</button></form>
+{% for person in by_position[pos.id] %}<form method="post" action="{{ url_for('council_unassign',organization_id=organization.id,position_id=pos.id,user_id=person.id) }}">{{ csrf() }}<button class="secondary">Снять с должности: {{ person.display_name }}</button></form>{% endfor %}
+<details><summary>Удалить должность</summary><form method="post" action="{{ url_for('council_position_delete',organization_id=organization.id,position_id=pos.id) }}">{{ csrf() }}<button class="secondary danger">Подтвердить удаление</button></form></details><button type="button" class="secondary" data-dialog-close>Закрыть</button></dialog>{% endif %}
+{% else %}<p class="muted">Нет должностей.</p>{% endfor %}
+{% if manage %}<button type="button" class="secondary" data-dialog-open="new-position-{{ unit.id }}">+ Должность</button>
+<dialog class="settings-dialog" id="new-position-{{ unit.id }}"><h2>Новая должность</h2><form method="post" action="{{ url_for('council_position_create',organization_id=organization.id,unit_id=unit.id) }}">{{ csrf() }}<label>Название<input name="name" maxlength="120" required></label><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Создать</button></div></form></dialog>
+<dialog class="settings-dialog" id="unit-{{ unit.id }}"><h2>{{ unit.name }}</h2><form method="post" action="{{ url_for('council_unit_edit',organization_id=organization.id,unit_id=unit.id) }}">{{ csrf() }}<label>Название<input name="name" value="{{ unit.name }}" maxlength="120" required></label><button>Сохранить</button></form><details><summary>Удалить подразделение</summary><p>Будут удалены его должности и назначения, но не аккаунты.</p><form method="post" action="{{ url_for('council_unit_delete',organization_id=organization.id,unit_id=unit.id) }}">{{ csrf() }}<button class="secondary danger">Подтвердить удаление</button></form></details><button type="button" class="secondary" data-dialog-close>Закрыть</button></dialog>
+{% endif %}</section>
+{% else %}<section class="panel-section empty-state">{{ icon('members') }}<strong>Пока нет подразделений</strong><p>Владелец или администратор может настроить структуру совета.</p></section>{% endfor %}
+{% if manage %}<dialog class="settings-dialog" id="new-unit"><h2>Новое подразделение</h2><form method="post" action="{{ url_for('council_unit_create',organization_id=organization.id) }}">{{ csrf() }}<label>Название<input name="name" maxlength="120" required></label><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Создать</button></div></form></dialog>{% endif %}
+<script defer src="{{ url_for('static',filename='settings.js') }}"></script>
+{% endblock %}

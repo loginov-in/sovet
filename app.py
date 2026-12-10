@@ -17,6 +17,7 @@ def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY"),
+        ALLOW_WORKSPACE_CREATION=os.getenv("ALLOW_WORKSPACE_CREATION", "false").lower() == "true",
         SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SESSION_COOKIE_HTTPONLY=True,
@@ -60,6 +61,8 @@ def create_app(config=None):
     init_organizations(app)
     from permissions import init_permissions
     init_permissions(app)
+    from council import init_council
+    init_council(app)
     from tasks import init_tasks
     init_tasks(app)
     from settings import init_settings

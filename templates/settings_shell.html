@@ -41,6 +41,7 @@
 {% if role in ('owner','admin') %}
 <p class="nav-label">Организация</p>
 {{ settings_link('organization','Моя организация','organization',url_for('organization_settings', organization_id=organization.id)) }}
+{{ settings_link('council-settings','Модули организации','boards',url_for('council_settings',organization_id=organization.id)) }}
 {{ settings_link('members','Участники и приглашения','members',url_for('members', organization_id=organization.id)) }}
 {% if role == 'owner' %}{{ settings_link('audit','Журнал действий','history',url_for('audit_page', organization_id=organization.id)) }}{% endif %}
 {% endif %}
