@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 </head>
 <body>
-    <main class="auth">
+    <main class="auth {% block auth_class %}{% endblock %}">
         <a class="brand" href="{{ url_for('login') }}">sovet<span>.</span></a>
         {% block content %}{% endblock %}
     </main>
