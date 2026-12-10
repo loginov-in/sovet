@@ -226,3 +226,6 @@ __marimo__/
 !.env.example
 *.sqlite3
 *.db
+
+# Production credentials
+.env.production
