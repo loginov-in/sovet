@@ -1,4 +1,6 @@
 import os
+import hashlib
+import base64
 
 from flask import Flask, jsonify, request, render_template
 from flask_wtf.csrf import CSRFError
@@ -18,6 +20,7 @@ def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY"),
+        SETUP_TOKEN=os.getenv("SETUP_TOKEN", ""),
         ALLOW_WORKSPACE_CREATION=os.getenv("ALLOW_WORKSPACE_CREATION", "false").lower() == "true",
         SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
@@ -25,7 +28,7 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv('SESSION_COOKIE_SECURE', 'true').lower() != 'false',
         MAX_CONTENT_LENGTH=32 * 1024,
-        MFA_ENCRYPTION_KEY=os.getenv("MFA_ENCRYPTION_KEY", ""),
+        MFA_ENCRYPTION_KEY=os.getenv("MFA_ENCRYPTION_KEY", "") or (base64.urlsafe_b64encode(hashlib.sha256(os.environ["MFA_KEY_SEED"].encode()).digest()).decode() if os.getenv("MFA_KEY_SEED") else ""),
         PASSKEY_ORIGIN=os.getenv("PASSKEY_ORIGIN", ""),
         PASSKEY_RP_ID=os.getenv("PASSKEY_RP_ID", ""),
         PRODUCTION=os.getenv('SOVET_ENV') == 'production',
@@ -76,11 +79,16 @@ def create_app(config=None):
     init_inbox(app)
     from identity import init_identity
     init_identity(app)
+    from initial_setup import init_setup, setup_available
+    init_setup(app)
     from audit import init_audit
     init_audit(app)
 
     @app.get("/")
     def index():
+        if app.config["PRODUCTION"] and app.config["SETUP_TOKEN"]:
+            from flask import redirect, url_for
+            return redirect(url_for("initial_setup" if setup_available() else "login"))
         return jsonify(service="sovet", version="1.0.0-rc.4")
 
     @app.get("/health")

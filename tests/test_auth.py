@@ -118,3 +118,18 @@ def test_csrf_mismatch_fails_closed(client):
         assert db.session.scalar(select(User)) is None
     assert client.post("/login", json={}).json["error"] == "csrf_invalid"
     assert register(client).status_code == 302
+
+def test_initial_setup_one_time(client):
+    client.application.config["SETUP_TOKEN"] = "a" * 64
+    fields = dict(setup_token="wrong", login="first-owner", password=PASSWORD,
+                  confirm=PASSWORD, name="Test school", slug="test-school", template="classic")
+    assert post(client, "/setup", **fields).status_code == 403
+    fields["setup_token"] = "a" * 64
+    assert client.post("/setup", data=fields).status_code == 400
+    assert post(client, "/setup", **fields).status_code == 303
+    assert client.get("/setup").status_code == 404
+    assert post(client, "/login", login="first-owner", password=PASSWORD).status_code == 302
+    assert "Test school" in client.get("/workspace").text
+
+def test_setup_disabled(client):
+    assert client.get("/setup").status_code == 404

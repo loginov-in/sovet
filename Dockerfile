@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home appuser
-COPY app.py models.py account.py organizations.py permissions.py tasks.py settings.py inbox.py identity.py audit.py passkeys.py mfa.py council.py .
+COPY app.py models.py account.py organizations.py permissions.py tasks.py settings.py inbox.py identity.py audit.py passkeys.py mfa.py council.py initial_setup.py .
 COPY deploy deploy
 COPY templates templates
 COPY static static

@@ -35,13 +35,11 @@ jobs:
       - run: docker build -t sovet:ci .
       - run: docker compose -f compose.coolify.yaml config --quiet
         env:
-          POSTGRES_PASSWORD: ci-only
-          SECRET_KEY: ci-only-not-production-0123456789
-          DATABASE_URL: postgresql+psycopg://sovet:ci-only@db:5432/sovet
-          TRUSTED_HOSTS: example.test
-          PASSKEY_ORIGIN: https://example.test
-          PASSKEY_RP_ID: example.test
-          MFA_ENCRYPTION_KEY: ci-placeholder
+          SERVICE_PASSWORD_64_POSTGRES: ci-only
+          SERVICE_PASSWORD_64_SOVET: ci-only-not-production-0123456789
+          SERVICE_PASSWORD_64_MFA: ci-only-mfa
+          SERVICE_PASSWORD_64_SETUP: ci-only-setup
+          SERVICE_FQDN_APP_8000: example.test
       - run: sh -n deploy/backup.sh
   dependency-audit:
     runs-on: ubuntu-latest
