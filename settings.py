@@ -55,7 +55,8 @@ def init_settings(app):
         if tab not in ("account", "security", "appearance"):
             abort(404)
         return render_template("settings.html", organization=g.organization, role=g.membership.role,
-                               section="settings", tab=tab)
+                               section="settings", tab=tab,
+                               passkey_list=__import__("passkeys").keys(current_user.id) if tab == "security" else [])
 
     @app.get("/workspace/<int:organization_id>/profile")
     @organization_required

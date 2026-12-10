@@ -16,6 +16,8 @@ services:
     build: .
     environment:
       SESSION_COOKIE_SECURE: 'false' # Local HTTP only
+      PASSKEY_ORIGIN: ${PASSKEY_ORIGIN:-http://localhost:8000}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-localhost}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
     ports:

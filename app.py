@@ -23,6 +23,8 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv('SESSION_COOKIE_SECURE', 'true').lower() != 'false',
         MAX_CONTENT_LENGTH=32 * 1024,
+        PASSKEY_ORIGIN=os.getenv("PASSKEY_ORIGIN", ""),
+        PASSKEY_RP_ID=os.getenv("PASSKEY_RP_ID", ""),
         PRODUCTION=os.getenv('SOVET_ENV') == 'production',
         TRUSTED_PROXY_HOPS=int(os.getenv('TRUSTED_PROXY_HOPS', '0')),
         TRUSTED_HOSTS=[h.strip() for h in os.getenv('TRUSTED_HOSTS', '').split(',') if h.strip()] or None,
@@ -61,6 +63,8 @@ def create_app(config=None):
     init_tasks(app)
     from settings import init_settings
     init_settings(app)
+    from passkeys import init_passkeys
+    init_passkeys(app)
     from inbox import init_inbox
     init_inbox(app)
     from identity import init_identity

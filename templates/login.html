@@ -11,5 +11,6 @@
     <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
     <button type="submit">Войти</button>
 </form>
+{% if passkeys_enabled %}<form data-passkey="login" data-options="{{ url_for('passkey_login_options') }}" data-verify="{{ url_for('passkey_login_verify') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><p data-passkey-status role="status"></p><button type="button" data-passkey-login>Войти с SOVET ID Key</button></form><script defer src="{{ url_for('static', filename='passkeys.js') }}"></script>{% endif %}
 <p class="footer"><a href="{{ url_for('account_code', purpose='reset') }}">Забыли пароль?</a></p><p class="footer">Нет аккаунта? <a href="{{ url_for('register') }}">Создать аккаунт</a></p>
 {% endblock %}

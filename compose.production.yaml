@@ -20,6 +20,8 @@ services:
     environment:
       SOVET_ENV: production
       SESSION_COOKIE_SECURE: 'true'
+      PASSKEY_ORIGIN: ${PASSKEY_ORIGIN:-}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
       SECRET_KEY: ${SECRET_KEY:?Required}
       DATABASE_URL: ${DATABASE_URL:?Required}
       TRUSTED_HOSTS: ${TRUSTED_HOSTS:?Required}
