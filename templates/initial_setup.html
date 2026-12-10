@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Первый запуск — SOVET{% endblock %}
+{% block content %}
+<div class="identity-heading"><h1>Настройте SOVET</h1><p>Создайте первый аккаунт владельца и рабочее пространство школы.</p></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="identity-form" data-identity-submit>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="setup_token">Код настройки из Coolify</label><input id="setup_token" name="setup_token" type="password" maxlength="128" autocomplete="off" required>
+<label for="login">Логин владельца</label><input id="login" name="login" autocomplete="username" maxlength="64" required>
+<label for="password">Пароль (от 12 символов)</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="confirm">Повторите пароль</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<label for="name">Название школы</label><input id="name" name="name" maxlength="200" required>
+<label for="slug">Идентификатор (например, school1409)</label><input id="slug" name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required>
+<label for="template">Структура ШУС</label><select id="template" name="template"><option value="classic">Классическая</option><option value="extended">Расширенная</option><option value="simple">Простая</option><option value="custom">Своя</option></select>
+<button type="submit">Создать пространство</button>
+</form>
+{% endblock %}
