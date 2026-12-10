@@ -10,7 +10,7 @@
       scenes.forEach((s,j) => { s.hidden = j !== index; });
       root.querySelectorAll(".we-dot").forEach((b,j) => b.setAttribute("aria-current",String(j===index)));
       prev.disabled = index === 0; next.disabled = index === scenes.length - 1;
-      if(focus) { const heading=scenes[index].querySelector("h2, h1"); if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});} root.closest("dialog")?.scrollTo(0,0); }
+      if(focus) { const heading=scenes[index].querySelector("h2, h1"); if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});} (root.closest("dialog") || root).scrollTo(0,0); }
     }
     const click = event => {
       const go=event.target.closest("[data-we-go]");
