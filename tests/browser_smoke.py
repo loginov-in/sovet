@@ -33,7 +33,7 @@ with sync_playwright() as p:
             expected = "rgb(246, 247, 249)" if selected == "light" else "rgb(20, 20, 25)"
             assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == expected
     page.unroute("**/static/panel.js")
-    page.goto(base + "/settings")
+    page.goto(base + "/settings?tab=appearance")
     page.locator("[data-theme-picker]").select_option("light")
     page.goto(base + "/inbox")
     assert page.locator("html").get_attribute("data-theme") == "light"

@@ -11,7 +11,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
 from account import allow_attempt
-from models import Membership, User, UserAvatar
+from models import Membership, User, UserAvatar, OrganizationLogo, ORGANIZATION_TYPES
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -39,22 +39,29 @@ def clean_avatar(upload):
         raise ValueError("Не удалось прочитать изображение.") from exc
 
 
-def go(org):
-    return redirect(url_for("organization_section", organization_id=org, section="settings"), code=303)
+def go(org, tab="account"):
+    return redirect(url_for("settings_page", organization_id=org, tab=tab), code=303)
+
+
+def go_org(org):
+    return redirect(url_for("organization_settings", organization_id=org), code=303)
 
 
 def init_settings(app):
     @app.get("/workspace/<int:organization_id>/settings")
     @organization_required
     def settings_page(organization_id):
+        tab = request.args.get("tab", "account")
+        if tab not in ("account", "security", "appearance"):
+            abort(404)
         return render_template("settings.html", organization=g.organization, role=g.membership.role,
-                               section="settings")
+                               section="settings", tab=tab)
 
     @app.get("/workspace/<int:organization_id>/profile")
     @organization_required
     def profile_page(organization_id):
         return render_template("settings.html", organization=g.organization, role=g.membership.role,
-                               section="profile")
+                               section="profile", tab="account")
 
     @app.post("/workspace/<int:organization_id>/settings/profile")
     @organization_required
@@ -111,6 +118,62 @@ def init_settings(app):
         response.headers["Cache-Control"] = "private, no-store"
         return response
 
+    @app.get("/workspace/<int:organization_id>/organization")
+    @organization_required
+    def organization_settings(organization_id):
+        if g.membership.role not in ("owner", "admin"):
+            abort(403)
+        return render_template("organization_settings.html", organization=g.organization,
+                               role=g.membership.role, section="organization", types=ORGANIZATION_TYPES)
+
+    @app.get("/workspace/<int:organization_id>/logo")
+    @organization_required
+    def organization_logo(organization_id):
+        logo = db.session.get(OrganizationLogo, organization_id)
+        if logo is None:
+            abort(404)
+        response = send_file(io.BytesIO(logo.data), mimetype="image/jpeg", max_age=0)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.post("/workspace/<int:organization_id>/organization/logo")
+    @organization_required
+    def upload_organization_logo(organization_id):
+        if lock_manager(organization_id) != "owner":
+            abort(403)
+        try:
+            upload = request.files.get("logo")
+            if not upload:
+                raise ValueError("Выберите изображение.")
+            data = clean_avatar(upload)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return go_org(organization_id)
+        logo = db.session.get(OrganizationLogo, organization_id)
+        if logo is None:
+            db.session.add(OrganizationLogo(organization_id=organization_id, data=data))
+        else:
+            logo.data = data
+        from audit import record
+        record(organization_id, "organization.logo.update", organization_id)
+        db.session.commit()
+        flash("Фото организации обновлено.", "success")
+        return go_org(organization_id)
+
+    @app.post("/workspace/<int:organization_id>/organization/logo/remove")
+    @organization_required
+    def remove_organization_logo(organization_id):
+        if lock_manager(organization_id) != "owner":
+            abort(403)
+        logo = db.session.get(OrganizationLogo, organization_id)
+        if logo:
+            db.session.delete(logo)
+            from audit import record
+            record(organization_id, "organization.logo.remove", organization_id)
+            db.session.commit()
+        flash("Фото организации удалено.", "success")
+        return go_org(organization_id)
+
     @app.post("/workspace/<int:organization_id>/settings/organization")
     @organization_required
     def save_organization(organization_id):
@@ -119,12 +182,16 @@ def init_settings(app):
         name = request.form.get("name", "").strip()
         if not 1 <= len(name) <= 200 or any(ord(c) < 32 for c in name):
             abort(400)
+        kind = request.form.get("kind", g.organization.kind)
+        if kind not in ORGANIZATION_TYPES:
+            abort(400)
         g.organization.name = name
+        g.organization.kind = kind
         from audit import record
         record(organization_id, "organization.rename", organization_id)
         db.session.commit()
-        flash("Название школы сохранено.", "success")
-        return go(organization_id)
+        flash("Сведения организации сохранены.", "success")
+        return go_org(organization_id)
 
     @app.post("/workspace/<int:organization_id>/settings/sessions")
     @organization_required
@@ -134,7 +201,7 @@ def init_settings(app):
         db.session.commit()
         session["session_version"] = user.session_version
         flash("Другие сессии завершены.", "success")
-        return go(organization_id)
+        return go(organization_id, "security")
 
     @app.post("/workspace/<int:organization_id>/settings/password")
     @organization_required
@@ -155,7 +222,7 @@ def init_settings(app):
             db.session.commit()
             session["session_version"] = user.session_version
             flash("Пароль изменён.", "success")
-        return go(organization_id)
+        return go(organization_id, "security")
 
     @app.errorhandler(RequestEntityTooLarge)
     def oversized(error):

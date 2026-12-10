@@ -6,7 +6,7 @@ from flask_migrate import upgrade, downgrade
 from PIL import Image
 from werkzeug.security import generate_password_hash
 from app import create_app, db
-from models import User, Organization, Membership, UserAvatar
+from models import User, Organization, Membership, UserAvatar, OrganizationLogo
 
 
 @pytest.fixture
@@ -116,3 +116,37 @@ def test_avatar_size_limit(setup):
     assert "14 МБ" in c.get(f"/workspace/{org}/settings").text
     with app.app_context():
         assert db.session.get(UserAvatar, ids[0]).data == original
+
+
+def test_organization_brand_and_permissions(setup):
+    app, (org, other, ids) = setup
+    owner, member, outsider = [login(app, n) for n in ("owner", "member", "outside")]
+    base = f"/workspace/{org}"
+    assert owner.get(base + "/organization").status_code == 200
+    assert member.get(base + "/organization").status_code == 403
+    assert outsider.get(base + "/organization").status_code == 404
+    assert post(owner, base + "/settings/organization", name="New school", kind="lyceum").status_code == 303
+    assert post(owner, base + "/settings/organization", name="Bad", kind="invalid").status_code == 400
+    image = io.BytesIO()
+    Image.new("RGB", (300, 200), "blue").save(image, "PNG")
+    data = image.getvalue()
+    assert post(member, base + "/organization/logo", logo=(io.BytesIO(data), "a.png")).status_code == 403
+    assert post(owner, base + "/organization/logo", logo=(io.BytesIO(data), "a.png")).status_code == 303
+    assert member.get(base + "/logo").mimetype == "image/jpeg"
+    assert outsider.get(base + "/logo").status_code == 404
+    assert post(owner, base + "/organization/logo", logo=(io.BytesIO(b"<svg/>"), "bad.png")).status_code == 303
+    with app.app_context():
+        assert db.session.get(Organization, org).kind == "lyceum"
+        assert db.session.get(OrganizationLogo, org) is not None
+    assert post(owner, base + "/organization/logo/remove").status_code == 303
+    assert member.get(base + "/logo").status_code == 404
+
+def test_settings_sections(setup):
+    app, (org, _, _) = setup
+    c = login(app, "member")
+    base = f"/workspace/{org}/settings"
+    for tab in ("account", "security", "appearance"):
+        assert c.get(base + "?tab=" + tab).status_code == 200
+    assert c.get(base + "?tab=bad").status_code == 404
+    assert "data-theme-picker" in c.get(base + "?tab=appearance").text
+    assert "org-kind" not in c.get(base).text

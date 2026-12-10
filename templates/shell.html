@@ -14,30 +14,31 @@
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
 {% macro icon(name) %}{% set supported = ['home','inbox','tasks','boards','more','members','settings','chevron','add'] %}{% include 'icons/' ~ (name if name in supported else 'chevron') ~ '.svg' %}{% endmacro %}
+{% macro org_avatar(extra='') %}<span class="org-avatar {{ extra }}">{% if organization.logo %}<img src="{{ url_for('organization_logo', organization_id=organization.id) }}" alt="" width="256" height="256">{% else %}{{ organization.name[:1] }}{% endif %}</span>{% endmacro %}
 {% macro person_avatar(user, extra='') %}<span class="avatar {{ extra }}">{% if user.avatar %}<img src="{{ url_for('avatar_image', organization_id=organization.id, user_id=user.id) }}" alt="" width="256" height="256">{% else %}{{ user.initials }}{% endif %}</span>{% endmacro %}
 {% set active = section|default('home') %}
 {% if request.endpoint in ['members','create_invitation'] %}{% set active = 'members' %}{% endif %}
 {% set navigation = [('home','Главная'),('inbox','Входящие'),('tasks','Поручения'),('boards','Доски'),('more','Ещё')] %}
 {% macro nav_link(key, label) %}
-{% set target = url_for('organization_home', organization_id=organization.id) if key == 'home' else url_for('members', organization_id=organization.id) if key == 'members' else url_for('organization_section', organization_id=organization.id, section=key) %}
-<a class="nav-link{% if active == key %} active{% endif %}" href="{{ target }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == "inbox" and inbox_unread %}<span class="unread-badge" aria-label="{{ inbox_unread }} непрочитанных">{{ "99+" if inbox_unread > 99 else inbox_unread }}</span>{% endif %}</a>
+{% set target = url_for('organization_home', organization_id=organization.id) if key == 'home' else url_for('members', organization_id=organization.id) if key == 'members' else url_for('organization_settings', organization_id=organization.id) if key == 'organization' else url_for('organization_section', organization_id=organization.id, section=key) %}
+<a class="nav-link{% if active == key %} active{% endif %}" href="{{ target }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon('members' if key == 'organization' else key) }}<span>{{ label }}</span>{% if key == "inbox" and inbox_unread %}<span class="unread-badge" aria-label="{{ inbox_unread }} непрочитанных">{{ "99+" if inbox_unread > 99 else inbox_unread }}</span>{% endif %}</a>
 {% endmacro %}
 <body class="panel-body">
 <a class="skip" href="#main">К содержимому</a>
 <aside class="sidebar">
 <a class="wordmark" href="{{ url_for('organization_home', organization_id=organization.id) }}">sovet<span>.</span></a>
-<a class="workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><span class="truncate"><strong>{{ organization.name }}</strong><small>Рабочее пространство</small></span>{{ icon('chevron') }}</a>
+<a class="workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<span class="truncate"><strong>{{ organization.name }}</strong><small>Рабочее пространство</small></span>{{ icon('chevron') }}</a>
 <nav aria-label="Основная навигация">
 <div class="nav-label">Работа</div>
 {% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
 <div class="nav-label">Управление</div>
-{% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
+{% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{{ nav_link('members','Участники') }}{% endif %}
 {{ nav_link('settings','Настройки') }}
 </nav>
 <div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}<span class="truncate"><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span></a></div>
 </aside>
 <div class="main-frame">
-<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
+<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
 <main class="content" id="main">{% block content %}{% endblock %}</main>
 </div>
 <nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>

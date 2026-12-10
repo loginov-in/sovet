@@ -9,7 +9,7 @@
 <section class="panel-section"><h2>Организация</h2><dl><dt>Название</dt><dd>{{ organization.name }}</dd><dt>Идентификатор</dt><dd>{{ organization.slug }}</dd></dl><p class="muted">Редактирование организации пока не подключено.</p></section>
 <section class="panel-section"><h2>Внешний вид</h2><label for="theme">Тема интерфейса</label><select id="theme" data-theme-picker><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></section>
 {% elif section == 'more' %}
-<div class="link-list">{{ nav_link('settings','Настройки') }}{% if role in ('owner','admin') %}{{ nav_link('members','Участники и приглашения') }}{% endif %}<a class="nav-link" href="{{ url_for('workspace') }}">{{ icon('chevron') }}Сменить пространство</a><a class="nav-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ icon('chevron') }}Мой профиль</a></div>
+<div class="link-list">{{ nav_link('settings','Настройки') }}{% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{{ nav_link('members','Участники и приглашения') }}{% endif %}<a class="nav-link" href="{{ url_for('workspace') }}">{{ icon('chevron') }}Сменить пространство</a><a class="nav-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ icon('chevron') }}Мой профиль</a></div>
 {% else %}
 <section class="panel-section empty-state">{{ icon(section) }}<strong>Раздел в разработке</strong><p>Функциональность будет подключена на следующем этапе.</p></section>
 {% endif %}

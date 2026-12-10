@@ -33,12 +33,23 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+ORGANIZATION_TYPES = {"school": "Школа", "lyceum": "Лицей", "gymnasium": "Гимназия", "college": "Колледж", "other": "Другое"}
+
+
 class Organization(db.Model):
     __tablename__ = "organizations"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
     slug = db.Column(db.String(100), nullable=False, unique=True)
+    kind = db.Column(db.String(20), nullable=False, default="school", server_default="school")
+    logo = db.relationship("OrganizationLogo", uselist=False, lazy="select")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class OrganizationLogo(db.Model):
+    __tablename__ = "organization_logos"
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
 
 
 class Membership(db.Model):
