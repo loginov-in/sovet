@@ -1,6 +1,7 @@
 import os
 
 from flask import Flask, jsonify, request, render_template
+from flask_wtf.csrf import CSRFError
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import text
@@ -80,7 +81,7 @@ def create_app(config=None):
 
     @app.get("/")
     def index():
-        return jsonify(service="sovet", version="1.0.0-rc.3")
+        return jsonify(service="sovet", version="1.0.0-rc.4")
 
     @app.get("/health")
     def health():
@@ -101,6 +102,13 @@ def create_app(config=None):
             app.logger.warning("Database readiness check failed")
             return jsonify(status="unavailable"), 503
         return jsonify(status="ok")
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(error):
+        # Never replay a rejected POST or disable CSRF validation.
+        if request.is_json or request.accept_mimetypes.best == "application/json":
+            return jsonify(error="csrf_invalid", message="Обновите страницу и повторите действие."), 400
+        return render_template("csrf_error.html"), 400
 
     @app.errorhandler(500)
     def internal_error(error):

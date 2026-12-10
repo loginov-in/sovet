@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Обновите страницу — SOVET{% endblock %}
+{% block content %}
+<div class="identity-heading"><h1>Обновите страницу</h1><p>Защитный токен устарел или не совпадает. Действие не выполнено.</p></div>
+<p class="hint">Откройте SOVET заново и повторите действие. Если ошибка повторится, проверьте cookies и закройте старые вкладки.</p>
+<a class="switch-link" href="{{ url_for('workspace') }}">Вернуться в SOVET</a>
+{% endblock %}

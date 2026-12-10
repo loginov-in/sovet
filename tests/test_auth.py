@@ -105,3 +105,16 @@ def test_old_session_revoked(client):
         user.session_version += 1
         db.session.commit()
     assert client.get("/workspace").status_code == 302
+
+def test_csrf_mismatch_fails_closed(client):
+    other = client.application.test_client()
+    foreign = re.search(r'name="csrf_token" value="([^"]+)"', other.get("/login").text).group(1)
+    client.get("/login")
+    result = client.post("/login", data={"csrf_token": foreign, "login": "test-user", "password": PASSWORD})
+    assert result.status_code == 400
+    assert "Обновите страницу" in result.text
+    assert result.headers["Cache-Control"] == "no-store"
+    with client.application.app_context():
+        assert db.session.scalar(select(User)) is None
+    assert client.post("/login", json={}).json["error"] == "csrf_invalid"
+    assert register(client).status_code == 302
