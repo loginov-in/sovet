@@ -1,0 +1,45 @@
+# Only app receives a public Coolify domain, with internal port 8000.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sovet
+      POSTGRES_USER: sovet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sovet -d sovet"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      SOVET_ENV: production
+      SESSION_COOKIE_SECURE: 'true'
+      TRUSTED_PROXY_HOPS: '1'
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:?Required}
+      SECRET_KEY: ${SECRET_KEY:?Required}
+      DATABASE_URL: ${DATABASE_URL:?Required}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Required}
+      PASSKEY_ORIGIN: ${PASSKEY_ORIGIN:?Required}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:?Required}
+      ALLOW_WORKSPACE_CREATION: 'false'
+    command: ["sh", "-ec", "python -m deploy.migrate && exec gunicorn --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 4 --timeout 60 --graceful-timeout 30 --keep-alive 5 'app:create_app()'"]
+    expose: ["8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; r=urllib.request.Request('http://127.0.0.1:8000/ready',headers={'Host':os.environ['TRUSTED_HOSTS'].split(',')[0].strip()}); urllib.request.urlopen(r,timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 180s
+volumes:
+  postgres_data:

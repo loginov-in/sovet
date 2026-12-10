@@ -1,0 +1,12 @@
+{% extends "shell.html" %}{% block title %}Поручение — SOVET{% endblock %}{% block crumb %}Поручения{% endblock %}
+{% block content %}<div class="page-heading"><h1>{{ 'Редактировать поручение' if task else 'Новое поручение' }}</h1></div>
+<section class="panel-section form-panel">{% if error %}<p role="alert">{{ error }}</p>{% endif %}<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="title">Название</label><input id="title" name="title" maxlength="200" required value="{{ values.get('title', task.title if task else '') }}">
+<label for="description">Описание</label><textarea id="description" name="description" maxlength="5000" rows="5">{{ values.get('description', task.description if task else '') }}</textarea>
+<label for="status">Статус</label><select id="status" name="status">{% for key,label in statuses.items() %}<option value="{{ key }}" {% if key == values.get('status', task.status if task else 'todo') %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<label for="priority">Приоритет</label><select id="priority" name="priority">{% for key,label in priorities.items() %}<option value="{{ key }}" {% if key == values.get('priority', task.priority if task else 'normal') %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<label for="due">Срок</label><input type="date" id="due" name="due_date" value="{{ values.get('due_date', task.due_date if task and task.due_date else '') }}">
+<label for="board">Доска</label><select id="board" name="board_id"><option value="">Без доски</option>{% for board in boards %}<option value="{{ board.id }}" {% if board.id|string == values.get('board_id', (task.board_id|string if task else request.args.get('board_id',''))) %}selected{% endif %}>{{ board.name }}</option>{% endfor %}</select>
+<fieldset><legend>Ответственные</legend>{% for id,email in members %}<label class="check-row"><input type="checkbox" name="assignees" value="{{ id }}" {% if id in assigned or (values and id|string in values.getlist('assignees')) %}checked{% endif %}>{{ email }}</label>{% endfor %}</fieldset>
+<button>Сохранить</button></form></section>{% endblock %}

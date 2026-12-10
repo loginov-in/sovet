@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Рабочие пространства — SOVET{% endblock %}
+{% block auth_class %}workspace-auth{% endblock %}
+{% block content %}
+<div class="identity-heading"><h1>Рабочие пространства</h1></div>
+<p class="hint workspace-subtitle">Выберите организацию или подключите новую.</p><p class="workspace-account">{{ current_user.email }}</p>
+<div class="spaces">
+{% for org, role in spaces %}
+<form method="post" action="{{ url_for('select_workspace', organization_id=org.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="space" type="submit">
+        <span class="space-icon" aria-hidden="true">{{ org.name[:1] }}</span>
+        <span class="space-info"><strong>{{ org.name }}</strong><small>{{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</small></span>
+        <span aria-hidden="true">›</span>
+    </button>
+</form>
+{% else %}
+<div class="workspace-empty"><span aria-hidden="true">◎</span><strong>Ваше первое пространство</strong><p>Создайте организацию или присоединитесь к своей школе по приглашению.</p></div>
+{% endfor %}
+</div>
+<div class="workspace-actions">
+{% if config.ALLOW_WORKSPACE_CREATION %}<a class="workspace-action create-action" href="{{ url_for('new_workspace') }}"><span class="action-icon" aria-hidden="true">+</span><span><strong>Создать рабочее пространство</strong><small>Настройте свою организацию</small></span><span aria-hidden="true">›</span></a>{% endif %}
+<a class="workspace-action join-action" href="{{ url_for('join_organization') }}"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h12m-4-4 4 4-4 4"/></svg></span><span><strong>Присоединиться по коду</strong><small>Введите приглашение от вашей школы</small></span><span aria-hidden="true">›</span></a>
+</div>
+<form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="secondary workspace-logout">Выйти</button>
+</form>
+{% endblock %}

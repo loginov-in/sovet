@@ -1,0 +1,3 @@
+# Google Authenticator
+Generate a separate Fernet key: docker compose run --rm app python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+Set MFA_ENCRYPTION_KEY in .env; never commit it. Back it up separately and do not rotate without re-encrypting existing factors. Without a valid key enrollment fails closed; existing accounts do not bypass MFA. TOTP requires code even after Passkey. Password reset preserves MFA. Eight random single-use recovery codes are shown once; word phrase and individual device sessions remain future work. Before production, verify CI, phone enrollment, replay, recovery and logout, HTTPS and key backup.

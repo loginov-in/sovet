@@ -1,0 +1,19 @@
+/* SOVET Mobile First: safe areas, accessible actions and overflow containment. */
+.more-page{max-width:640px;margin:auto}.more-profile,.more-group{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px;margin-bottom:16px}.more-profile{display:flex;align-items:center;gap:12px;min-height:72px}.more-profile>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.more-profile small{display:block;color:var(--muted);margin-top:4px}.more-group h2{color:var(--muted);font-size:12px;padding:6px 8px;margin:0}.more-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px;border-top:1px solid var(--line)}.more-row>span{flex:1;min-width:0}.more-row:hover{background:var(--hover)}.column-count{font-size:12px;color:var(--muted);margin-left:6px}.kanban-column[hidden],.board-status-picker[hidden]{display:none}
+@media(max-width:850px){
+.panel-body .main-frame{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.panel-body .topbar{position:sticky;top:0;z-index:4;height:auto;min-height:64px;padding-top:env(safe-area-inset-top);padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.panel-body .content{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));min-width:0;overflow-wrap:anywhere}
+.panel-body .tabbar{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+.panel-body .tabbar .nav-link{min-width:0;font-size:10px;white-space:nowrap;min-height:54px}
+.panel-body .primary-link,.panel-body .secondary,.panel-body button,.panel-body select{min-height:44px}
+.panel-body input:not([type=checkbox]):not([type=radio]),.panel-body select,.panel-body textarea,.settings-body input,.settings-body select{font-size:16px;min-width:0}
+.panel-body .filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.panel-body .filters label{grid-column:1/-1;min-height:44px}.panel-body .filters select{width:100%;min-width:0}
+.panel-body .kanban{grid-template-columns:minmax(0,1fr);overflow:visible}.panel-body .kanban-column{min-width:0;min-height:120px}.panel-body .kanban-card{min-width:0}.panel-body .kanban-card form select,.panel-body .kanban-card form button{min-height:44px}
+.board-status-picker{display:grid;gap:8px;margin:16px 0}.board-status-picker select{width:100%}.panel-body .task-row strong{min-width:0;flex-basis:100%}.panel-body .task-row{gap:8px}.panel-body .heading-row .primary-link{display:inline-flex;align-items:center}
+.settings-body .settings-main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.settings-body .settings-sidebar{padding-top:calc(8px + env(safe-area-inset-top))}
+.settings-body .settings-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:85dvh;border-radius:20px 20px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
+.settings-body .settings-dialog button{min-height:44px}.settings-body .settings-dialog[open]{overscroll-behavior:contain}
+}
+@media(max-width:360px){.panel-body .tabbar .nav-link{font-size:9px}.panel-body .tabbar .material-symbol{width:22px;height:22px}.dashboard-task{grid-template-columns:minmax(0,1fr)}.dashboard-task-name{grid-row:auto}.dashboard-task .status-tag{justify-self:start}.dashboard-date{text-align:left}}

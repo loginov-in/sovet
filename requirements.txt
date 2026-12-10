@@ -1,0 +1,13 @@
+Flask>=3.1,<4
+Flask-SQLAlchemy>=3.1,<4
+psycopg[binary]>=3.2,<4
+gunicorn>=23,<24
+Flask-Migrate>=4,<5
+Flask-Login>=0.6.3,<0.7
+Flask-WTF>=1.2,<2
+email-validator>=2.2,<3
+Pillow>=13.0.0,<14
+webauthn>=2.2,<3
+pyotp>=2.9,<3
+qrcode>=8,<9
+cryptography>=50,<51

@@ -1,0 +1,4 @@
+{% extends "shell.html" %}{% block title %}Доски — SOVET{% endblock %}{% block crumb %}Доски{% endblock %}
+{% block content %}<div class="page-heading"><h1>Доски</h1></div>
+{% if role in ('owner','admin') %}<form method="post" class="filters" action="{{ url_for('board_new', organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="name" aria-label="Название доски" placeholder="Название новой доски" maxlength="120" required><button>+ Создать доску</button></form>{% endif %}
+<div class="home-grid">{% for board in boards %}<a class="panel-section quick-link" href="{{ url_for('board_detail', organization_id=organization.id, board_id=board.id) }}">{{ icon('boards') }}<strong>{{ board.name }}</strong>{{ icon('chevron') }}</a>{% else %}<section class="panel-section empty-state">Пока нет досок</section>{% endfor %}</div>{% endblock %}

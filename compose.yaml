@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sovet
+      POSTGRES_USER: sovet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sovet -d sovet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    environment:
+      SESSION_COOKIE_SECURE: 'false' # Local HTTP only
+      ALLOW_WORKSPACE_CREATION: ${ALLOW_WORKSPACE_CREATION:-false}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      PASSKEY_ORIGIN: ${PASSKEY_ORIGIN:-http://localhost:8000}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-localhost}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres_data:

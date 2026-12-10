@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Код приглашения — SOVET{% endblock %}
+{% block auth_class %}workspace-auth setup-auth{% endblock %}
+{% block content %}
+<a class="workspace-back" href="{{ url_for('workspace') }}">← Рабочие пространства</a>
+<div class="setup-heading"><span class="setup-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h12m-4-4 4 4-4 4"/></svg></span><h1>Присоединиться к школе</h1><p class="hint">Введите код приглашения, полученный от администратора организации.</p></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="setup-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="code">Код приглашения</label><input id="code" name="code" class="join-code" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Вставьте код" required><button>Присоединиться</button></form>
+<p class="join-help">Нет кода? Попросите владельца или администратора вашей школы создать приглашение.</p>
+{% endblock %}

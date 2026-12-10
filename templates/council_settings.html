@@ -1,0 +1,16 @@
+{% extends "settings_shell.html" %}
+{% block title %}Модули организации — SOVET{% endblock %}
+{% block content %}
+<header class="page-heading"><h1>Модули организации</h1><p>Настройте SOVET под структуру вашей школы.</p></header>
+<h2>Ученический совет</h2>
+<div class="preference-row"><div><strong>Структура ШУС</strong><p>Министерства, должности и состав. Должности не изменяют системные права.</p></div><span class="preference-value">{{ 'Включено' if config and config.enabled else 'Выключено' }}</span></div>
+{% if role == 'owner' %}
+<form method="post" action="{{ url_for('council_configure',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if config %}
+<p class="muted">Шаблон: {{ templates[config.template][0] }}. Отключение скрывает модуль, но сохраняет его данные.</p><input type="hidden" name="enabled" value="{{ '0' if config.enabled else '1' }}"><button class="secondary">{{ 'Отключить модуль' if config.enabled else 'Включить модуль' }}</button>
+{% else %}
+<label for="template">Начальный шаблон</label><select name="template" id="template">{% for key,value in templates.items() %}<option value="{{ key }}">{{ value[0] }}</option>{% endfor %}</select><p class="muted">После выбора можно изменить любое подразделение и должность. Участники не назначаются автоматически.</p><button>Создать структуру ШУС</button>
+{% endif %}</form>
+{% else %}<p class="muted">Подключать модули может владелец организации.</p>{% endif %}
+{% if config and config.enabled %}<p><a class="primary-link" href="{{ url_for('council_page',organization_id=organization.id) }}">Открыть структуру</a></p>{% endif %}
+{% endblock %}

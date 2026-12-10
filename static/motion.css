@@ -1,0 +1,65 @@
+/* SOVET Motion — shared motion tokens, no external dependencies. */
+:root {
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-enter: 320ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  --motion-spring: cubic-bezier(.18,.89,.32,1.12);
+}
+@keyframes sovet-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sovet-card-enter {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.content, .auth {
+  animation: sovet-enter var(--motion-enter) var(--motion-ease) both;
+}
+.content > .home-grid > *, .spaces > form, .kanban-column {
+  animation: sovet-card-enter var(--motion-enter) var(--motion-ease) both;
+}
+.content > .home-grid > :nth-child(2), .spaces > form:nth-child(2), .kanban-column:nth-child(2) { animation-delay: 35ms; }
+.content > .home-grid > :nth-child(3), .spaces > form:nth-child(3), .kanban-column:nth-child(3) { animation-delay: 70ms; }
+button, .primary-link, .nav-link, .workspace-switch, .profile-link,
+.quick-link, .task-row, .kanban-card, input, select, textarea {
+  transition: transform var(--motion-fast) var(--motion-spring),
+              background-color var(--motion-normal) var(--motion-ease),
+              color var(--motion-normal) var(--motion-ease),
+              border-color var(--motion-normal) var(--motion-ease),
+              box-shadow var(--motion-normal) var(--motion-ease),
+              opacity var(--motion-fast) var(--motion-ease);
+}
+button:active, .primary-link:active, .workspace-switch:active, .profile-link:active { transform: scale(.98); }
+.nav-link:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .quick-link:hover, .kanban-card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgb(0 0 0 / .07); }
+  .task-row:hover { background: var(--hover, #f1f2f5); }
+  .primary-link:hover { filter: brightness(.96); }
+}
+.kanban-card.is-dragging { opacity: .45; cursor: grabbing; }
+.kanban-card.is-pending { opacity: .7; }
+.kanban-column { transition: background-color var(--motion-normal), outline-color var(--motion-normal); }
+.kanban-column.drop-target { background: var(--selected); }
+html.theme-transition body, html.theme-transition .sidebar,
+html.theme-transition .topbar, html.theme-transition .tabbar,
+html.theme-transition .panel-section, html.theme-transition .kanban-column,
+html.theme-transition .kanban-card, html.theme-transition .empty,
+html.theme-transition .link-list {
+  transition: background-color var(--motion-normal) var(--motion-ease),
+              color var(--motion-normal) var(--motion-ease),
+              border-color var(--motion-normal) var(--motion-ease);
+}
+/* Same-origin cross-document transitions are progressive enhancement.
+   Browsers without support retain the CSS entrance animation. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 120ms ease-out both sovet-fade-out; }
+::view-transition-new(root) { animation: 220ms var(--motion-ease) both sovet-fade-in; }
+@keyframes sovet-fade-out { to { opacity: 0; } }
+@keyframes sovet-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  @view-transition { navigation: none; }
+}

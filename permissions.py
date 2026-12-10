@@ -1,0 +1,166 @@
+import hashlib
+import secrets
+from datetime import timedelta
+
+from flask import abort, g, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from account import allow_attempt
+from app import db
+from models import Invitation, Membership, Organization, User, utcnow
+from organizations import organization_required
+
+
+def digest(code):
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def lock_manager(organization_id):
+    # Serialize administrative mutations in one organization.
+    db.session.execute(select(Organization.id).where(
+        Organization.id == organization_id).with_for_update()).scalar_one()
+    actor = db.session.scalar(select(Membership).where(
+        Membership.organization_id == organization_id,
+        Membership.user_id == current_user.id).execution_options(populate_existing=True))
+    if actor is None or actor.role not in ("owner", "admin"):
+        abort(403)
+    return actor.role
+
+
+def manage_page(organization_id, code=None):
+    if g.membership.role not in ("owner", "admin"):
+        abort(403)
+    members = db.session.execute(select(User, Membership).join(
+        Membership, Membership.user_id == User.id).where(
+        Membership.organization_id == organization_id).order_by(User.email)).all()
+    invites = db.session.scalars(select(Invitation).where(
+        Invitation.organization_id == organization_id).order_by(Invitation.id.desc())).all()
+    tab = "invites" if code else request.args.get("tab", "members")
+    if tab not in ("members", "invites"):
+        abort(404)
+    now = utcnow()
+    statuses = {}
+    for invite in invites:
+        expires = invite.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=now.tzinfo)
+        statuses[invite.id] = ("revoked" if invite.revoked_at else
+                               "used" if invite.use_count >= invite.max_uses else
+                               "expired" if expires <= now else "active")
+    return render_template("members.html", organization=g.organization,
+                           role=g.membership.role, members=members, invites=invites, code=code,
+                           team_tab=tab, invite_statuses=statuses)
+
+
+def init_permissions(app):
+    @app.route("/join", methods=["GET", "POST"])
+    @login_required
+    def join_organization():
+        error = None
+        if request.method == "POST":
+            if not allow_attempt("join-user", str(current_user.id), 12) or not allow_attempt(
+                    "join-ip", request.remote_addr or "unknown", 60):
+                return render_template("join.html", error="Слишком много попыток."), 429
+            code = request.form.get("code", "").strip()
+            if 1 <= len(code) <= 128:
+                # Atomic conditional update prevents oversubscription under concurrent requests.
+                invite = db.session.execute(update(Invitation).where(
+                    Invitation.code_hash == digest(code),
+                    Invitation.revoked_at.is_(None),
+                    Invitation.expires_at > utcnow(),
+                    Invitation.use_count < Invitation.max_uses,
+                ).values(use_count=Invitation.use_count + 1).returning(
+                    Invitation.organization_id, Invitation.role)).first()
+                if invite:
+                    org_id, role = invite
+                    if db.session.get(Membership, (current_user.id, org_id)) is not None:
+                        db.session.rollback()
+                        return redirect(url_for("organization_home", organization_id=org_id))
+                    db.session.add(Membership(user_id=current_user.id, organization_id=org_id, role=role))
+                    try:
+                        db.session.commit()
+                    except IntegrityError:
+                        db.session.rollback()
+                    else:
+                        session["organization_id"] = org_id
+                        return redirect(url_for("organization_home", organization_id=org_id))
+                else:
+                    db.session.rollback()
+            error = "Код недействителен или больше не доступен."
+        return render_template("join.html", error=error)
+
+    @app.get("/workspace/<int:organization_id>/members")
+    @organization_required
+    def members(organization_id):
+        return manage_page(organization_id)
+
+    @app.post("/workspace/<int:organization_id>/invitations")
+    @organization_required
+    def create_invitation(organization_id):
+        actor = lock_manager(organization_id)
+        role = request.form.get("role", "member")
+        if role not in ("admin", "member") or (role == "admin" and actor != "owner"):
+            abort(403)
+        hours = request.form.get("hours", type=int)
+        uses = request.form.get("uses", type=int)
+        if hours is None or uses is None or not 1 <= hours <= 168 or not 1 <= uses <= 100:
+            abort(400)
+        code = secrets.token_urlsafe(18)
+        invite = Invitation(organization_id=organization_id, code_hash=digest(code),
+                                  role=role, expires_at=utcnow() + timedelta(hours=hours), max_uses=uses)
+        db.session.add(invite)
+        db.session.flush()
+        from audit import record
+        record(organization_id, "invitation.create", invite.id)
+        db.session.commit()
+        return manage_page(organization_id, code=code)
+
+    @app.post("/workspace/<int:organization_id>/invitations/<int:invite_id>/revoke")
+    @organization_required
+    def revoke_invitation(organization_id, invite_id):
+        actor = lock_manager(organization_id)
+        invite = db.session.scalar(select(Invitation).where(
+            Invitation.id == invite_id, Invitation.organization_id == organization_id).with_for_update())
+        if invite is None:
+            abort(404)
+        if actor != "owner" and invite.role == "admin":
+            abort(403)
+        invite.revoked_at = utcnow()
+        from audit import record
+        record(organization_id, "invitation.revoke", invite.id)
+        db.session.commit()
+        return redirect(url_for("members", organization_id=organization_id, tab="invites"))
+
+    @app.post("/workspace/<int:organization_id>/members/<int:user_id>/role")
+    @organization_required
+    def change_role(organization_id, user_id):
+        if lock_manager(organization_id) != "owner":
+            abort(403)
+        target = db.session.get(Membership, (user_id, organization_id))
+        if target is None:
+            abort(404)
+        role = request.form.get("role")
+        if target.role == "owner" or role not in ("admin", "member"):
+            abort(403)
+        target.role = role
+        from audit import record
+        record(organization_id, "member.role." + role, user_id)
+        db.session.commit()
+        return redirect(url_for("members", organization_id=organization_id))
+
+    @app.post("/workspace/<int:organization_id>/members/<int:user_id>/remove")
+    @organization_required
+    def remove_member(organization_id, user_id):
+        actor = lock_manager(organization_id)
+        target = db.session.get(Membership, (user_id, organization_id))
+        if target is None:
+            abort(404)
+        if target.role == "owner" or (actor == "admin" and target.role != "member"):
+            abort(403)
+        from audit import record
+        record(organization_id, "member.remove", user_id)
+        db.session.delete(target)
+        db.session.commit()
+        return redirect(url_for("members", organization_id=organization_id))

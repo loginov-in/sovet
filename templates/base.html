@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}SOVET ID{% endblock %}</title>
+<script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='identity.css') }}">
+<script defer src="{{ url_for('static', filename='identity.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='winter.css') }}">
+</head>
+<body class="identity-body {% block body_class %}{% endblock %}">
+<header class="identity-header"><a class="brand" href="{{ url_for('login') }}" aria-label="SOVET ID">sovet<span>.</span><small>ID</small><img class="seasonal-cap" src="{{ url_for('static',filename='winter-cap.svg') }}" alt="" width="29" height="23"></a><span class="identity-language" lang="ru">Русский</span></header>
+{% block identity_art %}{% endblock %}
+<main class="auth {% block auth_class %}{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+<footer class="identity-footer"><span>© SOVET</span><span class="winter-footer-note">С наступающим 2027!</span><a href="{{ url_for('privacy') }}">Конфиденциальность</a></footer>
+</body></html>

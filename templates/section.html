@@ -1,0 +1,26 @@
+{% extends "shell.html" %}
+{% block title %}{{ heading }} — SOVET{% endblock %}
+{% block crumb %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>{{ heading }}</h1></div>
+{% if section == 'more' %}
+<div class="more-page">
+<a class="more-profile" href="{{ url_for('profile_page', organization_id=organization.id) }}">{{ person_avatar(current_user) }}<span><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span>{{ icon('chevron') }}</a>
+<section class="more-group"><h2>Аккаунт</h2>
+<a class="more-row" href="{{ url_for('settings_page', organization_id=organization.id, tab='account') }}">{{ icon('person') }}<span>Учётная запись</span>{{ icon('chevron') }}</a>
+<a class="more-row" href="{{ url_for('settings_page', organization_id=organization.id, tab='security') }}">{{ icon('security') }}<span>Безопасность и вход</span>{{ icon('chevron') }}</a>
+<a class="more-row" href="{{ url_for('settings_page', organization_id=organization.id, tab='appearance') }}">{{ icon('appearance') }}<span>Внешний вид</span>{{ icon('chevron') }}</a>
+</section>
+<section class="more-group"><h2>Рабочее пространство</h2><a class="more-row seasonal-link" href="{{ url_for('newyear_page',organization_id=organization.id) }}"><span aria-hidden="true">❄</span><span>Новый год 2027</span>{{ icon('chevron') }}</a>
+{% if council_enabled %}<a class="more-row" href="{{ url_for('council_page',organization_id=organization.id) }}">{{ icon('members') }}<span>Структура ШУС</span>{{ icon('chevron') }}</a>{% endif %}
+{% if role in ('owner','admin') %}
+<a class="more-row" href="{{ url_for('organization_settings', organization_id=organization.id) }}">{{ icon('organization') }}<span>Моя организация</span>{{ icon('chevron') }}</a>
+<a class="more-row" href="{{ url_for('members', organization_id=organization.id) }}">{{ icon('members') }}<span>Участники и приглашения</span>{{ icon('chevron') }}</a>
+{% if role == 'owner' %}<a class="more-row" href="{{ url_for('audit_page', organization_id=organization.id) }}">{{ icon('history') }}<span>Журнал действий</span>{{ icon('chevron') }}</a>{% endif %}
+{% endif %}
+<a class="more-row" href="{{ url_for('workspace') }}">{{ icon('boards') }}<span>Сменить пространство</span>{{ icon('chevron') }}</a>
+</section>
+<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary danger">Выйти из аккаунта</button></form>
+</div>
+{% else %}<section class="panel-section empty-state">{{ icon(section) }}<strong>Раздел в разработке</strong><p>Функциональность будет подключена на следующем этапе.</p></section>{% endif %}
+{% endblock %}

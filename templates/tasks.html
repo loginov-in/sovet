@@ -1,0 +1,7 @@
+{% extends "shell.html" %}
+{% block title %}Поручения — SOVET{% endblock %}{% block crumb %}Поручения{% endblock %}
+{% block content %}
+<div class="page-heading heading-row"><h1>Поручения</h1>{% if role in ('owner','admin') %}<a class="primary-link" href="{{ url_for('task_new', organization_id=organization.id) }}">+ Создать поручение</a>{% endif %}</div>
+<form method="get" class="filters"><label><input type="checkbox" name="mine" value="1" {% if request.args.get('mine') == '1' %}checked{% endif %}> Мои поручения</label><select name="status" aria-label="Статус"><option value="">Все статусы</option>{% for key,label in statuses.items() %}<option value="{{ key }}" {% if request.args.get('status') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="secondary">Применить</button></form>
+<section class="panel-section">{% for task in tasks %}<a class="task-row" href="{{ url_for('task_detail', organization_id=organization.id, task_id=task.id) }}"><strong>{{ task.title }}</strong><span class="status-tag {{ task.status }}">{{ statuses[task.status] }}</span><span>{{ priorities[task.priority] }}</span><span>{{ task.due_date or "Без срока" }}</span></a>{% else %}<div class="empty-state">{{ icon('tasks') }}<strong>Нет поручений</strong></div>{% endfor %}</section>
+{% endblock %}

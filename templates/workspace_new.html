@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Новая организация — SOVET{% endblock %}
+{% block auth_class %}workspace-auth setup-auth{% endblock %}
+{% block content %}
+<a class="workspace-back" href="{{ url_for('workspace') }}">← Рабочие пространства</a>
+<div class="setup-heading"><span class="setup-icon" aria-hidden="true">+</span><h1>Создайте организацию</h1><p class="hint">Ваше пространство для совместной работы ученического совета.</p></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="setup-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="name">Название организации</label><input id="name" name="name" maxlength="200" placeholder="Например, Школа №1409" required>
+<label for="slug">Идентификатор</label><input id="slug" name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="school-1409" autocapitalize="none" spellcheck="false" required><small class="field-help">Латинские буквы, цифры и дефисы.</small>
+<label for="kind">Тип организации</label><select id="kind" name="kind">{% for key,label in types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+<fieldset class="template-options"><legend>Структура ученического совета</legend>{% set descriptions={'classic':'Президент и министерства','extended':'Руководство, министры и советники','simple':'Председатель и участники','custom':'Настройка с нуля'} %}{% for key,value in templates.items() %}<label class="template-option"><input type="radio" name="template" value="{{ key }}" {% if key == 'classic' %}checked{% endif %}><span><strong>{{ value[0] }}</strong><small>{{ descriptions[key] }}</small></span></label>{% endfor %}</fieldset>
+<button>Создать пространство</button><small class="field-help centered">Логотип и приглашения можно настроить после создания.</small></form>
+{% endblock %}

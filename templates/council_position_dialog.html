@@ -1,0 +1,15 @@
+<dialog class="settings-dialog position-dialog" id="position-{{ pos.id }}" aria-labelledby="position-title-{{ pos.id }}" data-position-dialog>
+<header class="position-header"><div><h2 id="position-title-{{ pos.id }}">Редактирование должности</h2><p>{{ unit.name }}</p></div><button type="button" class="position-close" aria-label="Закрыть" data-position-close>×</button></header>
+<form method="post" class="position-form" data-position-form action="{{ url_for('council_position_edit',organization_id=organization.id,position_id=pos.id) }}">
+{{ csrf() }}
+<div class="position-field"><label for="position-name-{{ pos.id }}">Название должности</label><input id="position-name-{{ pos.id }}" name="name" value="{{ pos.name }}" maxlength="120" required></div>
+<section class="position-people"><div class="position-section-heading"><h3>Участники</h3><span data-position-count>{{ by_position[pos.id]|length }} назначено</span></div>
+<label class="position-search-label" for="position-search-{{ pos.id }}">Поиск участников</label><input id="position-search-{{ pos.id }}" type="search" data-position-search placeholder="Поиск по имени или логину" autocomplete="off">
+<div class="position-picker">{% set assigned_ids=by_position[pos.id]|map(attribute='id')|list %}
+{% for person in people %}<label class="position-person" data-position-person data-search="{{ person.display_name }} {{ person.email }}">{{ person_avatar(person) }}<span class="position-person-meta"><strong>{{ person.display_name }}</strong>{% if person.display_name != person.email %}<small>{{ person.email }}</small>{% endif %}</span><input type="checkbox" name="user_ids" value="{{ person.id }}" {% if person.id in assigned_ids %}checked{% endif %}></label>{% endfor %}
+<p class="muted" data-position-empty hidden>Участники не найдены.</p></div></section>
+<div class="position-footer"><button type="button" class="position-delete" data-position-delete>Удалить должность</button><div class="position-actions"><button type="button" class="secondary" data-position-close>Отмена</button><button type="submit">Сохранить</button></div></div>
+<p class="position-unsaved" role="status" data-position-unsaved hidden>Есть несохранённые изменения</p>
+</form>
+<section class="position-delete-confirm" data-position-confirm hidden><h3>Удалить должность?</h3><p>Назначения будут удалены, аккаунты участников сохранятся.</p><form method="post" action="{{ url_for('council_position_delete',organization_id=organization.id,position_id=pos.id) }}">{{ csrf() }}<div class="position-actions"><button type="button" class="secondary" data-position-cancel-delete>Отмена</button><button type="submit" class="position-danger">Удалить</button></div></form></section>
+</dialog>

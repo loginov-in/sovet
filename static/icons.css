@@ -1,0 +1,7 @@
+/* Material Symbols Rounded — local SVGs, no remote font or CDN. */
+.material-symbol{display:inline-block;width:20px;height:20px;flex:0 0 20px;vertical-align:middle;fill:currentColor}
+.nav-link .material-symbol{color:inherit}
+.tabbar .nav-link .material-symbol{width:24px;height:24px;flex:0 0 24px}
+.empty-state .material-symbol{width:26px;height:26px;flex:0 0 26px}
+.dashboard-actions .material-symbol{width:20px;height:20px;flex:0 0 20px}
+.quick-link .material-symbol{flex:0 0 20px}
