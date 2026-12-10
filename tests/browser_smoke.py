@@ -66,6 +66,20 @@ with sync_playwright() as p:
     page.goto(base + "/members?tab=invites")
     assert page.locator(".team-tabs a[aria-current=page]").inner_text().startswith("Приглашения")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    # Winter opens over the current workspace and restores focus on Escape.
+    page.goto(base)
+    page.locator("html").evaluate("(el) => el.classList.add('identity-winter')")
+    page.locator(".winter-top-link").click()
+    page.locator("#winter-dialog[open]").wait_for()
+    assert page.url == base
+    page.locator("#winter-dialog [data-we-gift]").click()
+    assert page.locator("#winter-dialog [data-we-wish]").is_visible()
+    page.locator("#winter-dialog .we-dot").nth(1).click()
+    assert page.locator("#winter-dialog [data-we-scene='1']").is_visible()
+    page.keyboard.press("Escape")
+    assert not page.locator("#winter-dialog").is_visible()
+
     page.goto("http://127.0.0.1:8000/workspace")
     page.locator("button", has_text="Выйти").click()
     page.wait_for_url("**/login")

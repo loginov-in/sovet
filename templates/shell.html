@@ -15,6 +15,8 @@
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static',filename='council.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='winter.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='winter-experience.css') }}">
+<script defer src="{{ url_for('static',filename='winter-experience.js') }}"></script>
 </head>
 {% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set active = section|default('home') %}
@@ -45,5 +47,6 @@
 <main class="content" id="main">{% block content %}{% endblock %}</main>
 </div>
 <nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>
+<dialog id="winter-dialog" aria-label="Вместе в 2027"></dialog>
 </body>
 </html>
