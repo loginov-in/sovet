@@ -36,3 +36,40 @@
 @keyframes we-toast-in{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:760px){.we-egg.egg-vi,.we-egg.egg-brick,.we-egg.egg-race{animation-name:we-drift}.we-card-number{font-size:42px}}
 @media(prefers-reduced-motion:reduce){.we-aurora::before,.we-snow::before,.we-snow::after,.we-toast:not([hidden]),.we-scene.we-back.we-entering,.we-scene.we-back.we-leaving{animation:none!important}}
+
+/* Approved cinematic composition. Keep all headings and controls as live HTML. */
+.winter-experience{padding:clamp(20px,3vw,48px);background:radial-gradient(ellipse at 82% 35%,#9b4e9a44,transparent 42%),radial-gradient(ellipse at 64% 75%,#5f48b377,transparent 60%),linear-gradient(155deg,#101325,#221b40 62%,#111426)}
+.winter-experience .we-header,.winter-experience .we-scroll{max-width:1536px}
+.winter-experience .we-scroll{margin:clamp(16px,3vh,36px) auto 0}
+.winter-experience .we-navigation button{margin:0;min-height:44px;min-width:44px}
+.winter-experience .we-navigation .we-dot{width:24px;min-width:24px;height:7px;min-height:7px;max-height:7px;padding:0;border-radius:20px;box-shadow:none}
+.winter-experience .we-navigation .we-dot[aria-current=true]{width:40px;background:linear-gradient(90deg,#bd8dff,#f1a4e7)}
+.winter-experience .we-hero{grid-template-columns:1fr 1.04fr;min-height:0;gap:14px}
+.winter-experience .we-copy h1{font-size:clamp(40px,5vw,80px);letter-spacing:-.05em;line-height:1.04;font-style:italic;white-space:normal}
+.winter-experience .we-copy h1 span{color:#efb0f5;background:none}
+.winter-experience .we-description{font-size:clamp(16px,1.65vw,22px);margin:14px 0}
+.winter-experience .we-countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:16px 10px 12px;border-radius:20px;background:#a29cff16;border-color:#bf9fff80;box-shadow:inset 0 0 20px #9f78ff24,0 6px 24px #a06dff15;margin:24px 0;max-width:620px}
+.winter-experience .we-countdown>span{grid-column:1/-1;order:5;text-align:center;margin-top:8px;font-size:11px;color:#ded2f6}
+.winter-experience .we-countdown div+div{border-left:1px solid #e8ddff33}
+.winter-experience .we-countdown strong{font-size:clamp(26px,3vw,42px);line-height:1.1}
+.winter-experience .we-actions{margin:20px 0 0}
+.winter-experience .we-actions button{min-height:52px;font-weight:650;border-radius:18px;padding:12px 24px}
+.winter-experience .we-actions .we-primary{background:linear-gradient(110deg,#8b6af5,#d877e7);color:white;box-shadow:0 6px 25px #b277f34d,inset 0 1px #ffffff66;border:1px solid #dfb4ff}
+.winter-experience .we-art img{height:auto;max-height:min(52vh,520px);width:100%;object-fit:contain}
+.we-has-art .we-art img{animation:none;filter:none;mask-image:linear-gradient(#000 92%,transparent);width:100%;max-height:min(56vh,560px)}
+.winter-experience .we-art .we-gift{left:auto;right:9%;bottom:8%;font-size:13px;border-radius:16px;background:#2b204bcf}
+.winter-experience .we-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.3vw,22px);margin:clamp(18px,3vh,34px) 0 0}
+.winter-experience .we-cards>button{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-width:0;min-height:clamp(155px,22vh,230px);padding:20px;border-radius:22px;border-color:#c5a7ff70;box-shadow:inset 0 1px #ffffff33,0 8px 26px #0b09233b;text-align:left;background-color:#272141}
+.winter-experience .we-cards>button strong{font-size:clamp(17px,1.65vw,25px);line-height:1.13;margin:9px 0 6px}
+.winter-experience .we-cards>button small{font-size:13px;line-height:1.4;max-width:95%}
+.winter-experience .we-cards>button .we-card-symbol{font-size:22px;position:absolute;top:17px;left:20px;text-shadow:0 2px 6px #0008}
+.winter-experience .we-cards>button .we-arrow{font-size:22px;right:15px;bottom:15px}
+.we-has-art .we-cards>button:nth-child(1){background-image:linear-gradient(0deg,#29203f 0%,#29203ff2 30%,#29203f00 80%),url('winter-2027/first.webp')}
+.we-has-art .we-cards>button:nth-child(2){background-image:linear-gradient(0deg,#29203f 0%,#29203ff2 30%,#29203f00 80%),url('winter-2027/tasks.webp')}
+.we-has-art .we-cards>button:nth-child(3){background-image:linear-gradient(0deg,#29203f 0%,#29203ff2 30%,#29203f00 80%),url('winter-2027/future.webp')}
+.we-has-art .we-cards>button:nth-child(4){background-image:linear-gradient(0deg,#29203f 0%,#29203ff2 30%,#29203f00 80%),url('winter-2027/secrets.webp')}
+.we-has-art .we-cards>button{background-size:cover;background-position:center top;background-repeat:no-repeat}
+.winter-experience .we-motion{margin-top:16px;min-height:36px}
+@media(min-width:1101px) and (max-height:800px){.winter-experience .we-copy h1{font-size:clamp(40px,4.6vw,65px)}.winter-experience .we-art img{max-height:44vh}.winter-experience .we-countdown{margin:16px 0;padding:12px 10px 8px}.winter-experience .we-cards>button{min-height:160px}}
+@media(max-width:1100px){.winter-experience .we-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.winter-experience .we-hero{grid-template-columns:1fr}.winter-experience .we-art img{max-height:280px}.winter-experience .we-navigation .we-dot{width:20px;min-width:20px}.winter-experience .we-copy h1{font-size:clamp(36px,9vw,54px)}.winter-experience .we-cards{grid-template-columns:1fr}.winter-experience .we-cards>button{min-height:150px}.winter-experience .we-countdown{padding:10px 6px}.winter-experience .we-countdown strong{font-size:26px}.winter-experience .we-actions>*{width:100%}}
