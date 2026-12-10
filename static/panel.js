@@ -2,18 +2,29 @@
   const root = document.documentElement;
   const picker = document.querySelector("[data-theme-picker]");
   const allowed = ["system", "light", "dark"];
-  let theme = "system";
-  try { const saved = localStorage.getItem("sovet-theme"); if (allowed.includes(saved)) theme = saved; } catch (_) {}
-  root.dataset.theme = theme;
+  let timer;
+  function syncTheme() {
+    let saved;
+    try { saved = localStorage.getItem("sovet-theme"); } catch (_) { return; }
+    root.classList.remove("theme-transition");
+    root.dataset.theme = allowed.includes(saved) ? saved : "system";
+    if (picker) picker.value = root.dataset.theme;
+  }
   if (picker) {
-    picker.value = theme;
+    picker.value = root.dataset.theme;
     picker.addEventListener("change", () => {
       if (!allowed.includes(picker.value)) return;
+      clearTimeout(timer);
       root.classList.add("theme-transition");
       root.dataset.theme = picker.value;
       try { localStorage.setItem("sovet-theme", picker.value); } catch (_) {}
+      timer = setTimeout(() => root.classList.remove("theme-transition"), 320);
     });
   }
+  window.addEventListener("pageshow", event => { if (event.persisted) syncTheme(); });
+  window.addEventListener("storage", event => {
+    if (event.key === "sovet-theme" || event.key === null) syncTheme();
+  });
 })();
 
 (() => {

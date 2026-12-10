@@ -19,6 +19,25 @@ with sync_playwright() as p:
     page.locator("#password").fill("browser-password-1234")
     page.locator("button[type=submit]").click()
     page.wait_for_url("**/workspace")
+    page.locator("form").filter(has=page.locator("button.space")).locator("button.space").first.click()
+    page.wait_for_url("**/workspace/*")
+    base = page.url
+    # Hold the deferred UI script to verify the theme is already correct before it runs.
+    page.route("**/static/panel.js", lambda route: route.abort())
+    for selected, system in [("light", "dark"), ("dark", "light")]:
+        page.emulate_media(color_scheme=system)
+        page.evaluate("(theme) => localStorage.setItem('sovet-theme', theme)", selected)
+        for section in ("settings", "inbox", "tasks", "boards", "more"):
+            page.goto(base + "/" + section)
+            assert page.locator("html").get_attribute("data-theme") == selected
+            expected = "rgb(246, 247, 249)" if selected == "light" else "rgb(20, 20, 25)"
+            assert page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundColor") == expected
+    page.unroute("**/static/panel.js")
+    page.goto(base + "/settings")
+    page.locator("[data-theme-picker]").select_option("light")
+    page.goto(base + "/inbox")
+    assert page.locator("html").get_attribute("data-theme") == "light"
+    page.goto("http://127.0.0.1:8000/workspace")
     page.locator("button", has_text="Выйти").click()
     page.wait_for_url("**/login")
     browser.close()

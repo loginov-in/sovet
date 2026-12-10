@@ -105,3 +105,13 @@ def test_local_material_symbols(setup):
     assert '/static/icons.css' in page.text
     assert 'fonts.googleapis.com' not in page.text
     assert c.get('/static/icons.css').status_code == 200
+
+
+def test_theme_bootstrap_precedes_styles(setup):
+    app, (org, _) = setup
+    c = signed_in(app)
+    html = c.get(f"/workspace/{org}").text
+    script = '<script src="/static/theme-init.js"></script>'
+    assert script in html
+    assert html.index(script) < html.index('/static/panel.css')
+    assert c.get('/static/theme-init.js').status_code == 200
