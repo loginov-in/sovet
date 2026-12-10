@@ -37,8 +37,21 @@ def manage_page(organization_id, code=None):
         Membership.organization_id == organization_id).order_by(User.email)).all()
     invites = db.session.scalars(select(Invitation).where(
         Invitation.organization_id == organization_id).order_by(Invitation.id.desc())).all()
+    tab = "invites" if code else request.args.get("tab", "members")
+    if tab not in ("members", "invites"):
+        abort(404)
+    now = utcnow()
+    statuses = {}
+    for invite in invites:
+        expires = invite.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=now.tzinfo)
+        statuses[invite.id] = ("revoked" if invite.revoked_at else
+                               "used" if invite.use_count >= invite.max_uses else
+                               "expired" if expires <= now else "active")
     return render_template("members.html", organization=g.organization,
-                           role=g.membership.role, members=members, invites=invites, code=code)
+                           role=g.membership.role, members=members, invites=invites, code=code,
+                           team_tab=tab, invite_statuses=statuses)
 
 
 def init_permissions(app):
@@ -118,7 +131,7 @@ def init_permissions(app):
         from audit import record
         record(organization_id, "invitation.revoke", invite.id)
         db.session.commit()
-        return redirect(url_for("members", organization_id=organization_id))
+        return redirect(url_for("members", organization_id=organization_id, tab="invites"))
 
     @app.post("/workspace/<int:organization_id>/members/<int:user_id>/role")
     @organization_required

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 <script defer src="{{ url_for('static', filename='settings.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='members.css') }}">
 </head>
 {% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set selected = 'audit' if request.endpoint == 'audit_page' else 'members' if request.endpoint in ['members','create_invitation'] else 'organization' if section|default('') == 'organization' else tab|default('account') %}

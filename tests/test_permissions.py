@@ -138,3 +138,23 @@ def test_csrf_and_validation(setup):
     owner = login(app, "owner")
     assert owner.post(f"/workspace/{org}/invitations").status_code == 400
     assert post(owner, f"/workspace/{org}/invitations", hours=0, uses=1).status_code == 400
+
+
+def test_team_tabs_and_invitation_status(setup):
+    app, org, _, _ = setup
+    owner = login(app, "owner")
+    path = f"/workspace/{org}/members"
+    html = owner.get(path).text
+    assert 'id="team-search"' in html
+    assert 'id="create-invite"' in html
+    assert 'data-team-member' in html
+    assert owner.get(path + "?tab=bad").status_code == 404
+    raw = code(create(owner, org))
+    assert raw not in owner.get(path + "?tab=invites").text
+    assert "Действует" in owner.get(path + "?tab=invites").text
+    with app.app_context():
+        invite = db.session.scalar(select(Invitation))
+        invite.expires_at = utcnow() - timedelta(seconds=1)
+        db.session.commit()
+    assert "Просрочено" in owner.get(path + "?tab=invites").text
+    assert 'value="admin"' not in login(app, "admin").get(path + "?tab=invites").text
