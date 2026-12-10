@@ -76,7 +76,12 @@ with sync_playwright() as p:
     page.locator("#winter-dialog [data-we-gift]").click()
     assert page.locator("#winter-dialog [data-we-wish]").is_visible()
     page.locator("#winter-dialog .we-dot").nth(1).click()
-    assert page.locator("#winter-dialog [data-we-scene='1']").is_visible()
+    page.locator("#winter-dialog [data-we-scene='1']").wait_for()
+    page.locator('#winter-dialog .egg-vi').click()
+    assert 'Пасхалка найдена' in page.locator('#winter-dialog [data-we-toast]').inner_text()
+    page.locator('#winter-dialog .we-dot').nth(4).click()
+    page.locator('#winter-dialog [data-we-scene="4"]').wait_for()
+    assert '1 из 3' in page.locator('#winter-dialog [data-we-progress]').inner_text()
     page.keyboard.press("Escape")
     assert not page.locator("#winter-dialog").is_visible()
 
