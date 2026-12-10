@@ -76,3 +76,19 @@ def test_static_assets_and_cache(setup):
     response = c.get(f"/workspace/{org}/profile")
     assert response.headers["Cache-Control"] == "no-store"
     assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+
+
+def test_dashboard_actions_are_role_scoped(setup):
+    app, (org, _) = setup
+    c = signed_in(app)
+    page = c.get(f"/workspace/{org}").text
+    assert 'class="dashboard-grid"' in page
+    assert f'/workspace/{org}/approvals/new' in page
+    assert f'/workspace/{org}/tasks?mine=1' in page
+    assert f'/workspace/{org}/tasks/new' not in page
+    assert c.get("/static/home.css").status_code == 200
+    with app.app_context():
+        membership = db.session.query(Membership).filter_by(organization_id=org).one()
+        membership.role = "owner"
+        db.session.commit()
+    assert f'/workspace/{org}/tasks/new' in c.get(f"/workspace/{org}").text

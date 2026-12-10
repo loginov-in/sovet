@@ -1,11 +1,38 @@
 {% extends "shell.html" %}
 {% block title %}Главная — SOVET{% endblock %}
 {% block content %}
-<div class="page-heading"><h1>Главная</h1><p>Рабочее пространство · {{ {'owner':'Владелец','admin':'Администратор','member':'Участник'}[role] }}</p></div>
-<section class="panel-section"><div class="section-heading"><h2>Мои поручения</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='tasks') }}">Все поручения {{ icon('chevron') }}</a></div>{% for task in my_tasks %}<a class="task-row" href="{{ url_for('task_detail', organization_id=organization.id, task_id=task.id) }}"><strong>{{ task.title }}</strong><span>{{ task.due_date or "Без срока" }}</span></a>{% else %}<div class="empty-state">{{ icon('tasks') }}<strong>Нет активных поручений</strong><p>Здесь будут задачи, назначенные вам.</p></div>{% endfor %}</section>
-<div class="home-grid">
-<section class="panel-section"><div class="section-heading"><h2>Входящие</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='inbox') }}">Открыть {{ icon('chevron') }}</a></div><div class="empty-state">{{ icon('inbox') }}<strong>{{ "Непрочитанных: " ~ inbox_unread if inbox_unread else "Нет новых уведомлений" }}</strong><p>Уведомления и согласования вашей школы.</p></div></section>
-<section class="panel-section"><div class="section-heading"><h2>Доски</h2><a href="{{ url_for('organization_section', organization_id=organization.id, section='boards') }}">Открыть {{ icon('chevron') }}</a></div>{% for board in boards[:5] %}<a class="task-row" href="{{ url_for('board_detail', organization_id=organization.id, board_id=board.id) }}">{{ board.name }}</a>{% else %}<div class="empty-state">{{ icon('boards') }}<strong>Пока нет досок</strong><p>Совместная работа над проектами.</p></div>{% endfor %}</section>
+<div class="dashboard">
+<header class="page-heading dashboard-heading">
+  <div><h1>Главная</h1><p>{{ organization.name }} · Рабочее пространство</p></div>
+  <div class="dashboard-actions">
+    {% if role in ('owner','admin') %}<a class="dashboard-secondary" href="{{ url_for('task_new', organization_id=organization.id) }}">Создать поручение</a>{% endif %}
+    <a class="primary-link" href="{{ url_for('approval_new', organization_id=organization.id) }}">+ Новая заявка</a>
+  </div>
+</header>
+<div class="dashboard-grid">
+  <section class="panel-section dashboard-panel" aria-labelledby="home-tasks">
+    <div class="section-heading"><h2 id="home-tasks">Мои поручения</h2><a href="{{ url_for('task_list', organization_id=organization.id, mine=1) }}">Все поручения {{ icon('chevron') }}</a></div>
+    {% for task in my_tasks %}
+    <a class="dashboard-task" href="{{ url_for('task_detail', organization_id=organization.id, task_id=task.id) }}">
+      <span class="dashboard-task-name"><strong>{{ task.title }}</strong>{% if task.priority == 'high' %}<small class="dashboard-priority">Высокий приоритет</small>{% endif %}</span>
+      <span class="status-tag {{ task.status }}">{{ {'todo':'К выполнению','doing':'В работе','done':'Готово'}[task.status] }}</span>
+      <span class="dashboard-date">{{ task.due_date.strftime('%d.%m.%Y') if task.due_date else 'Без срока' }}</span>
+    </a>
+    {% else %}<div class="empty-state">{{ icon('tasks') }}<strong>Нет активных поручений</strong><p>Здесь будут задачи, назначенные вам.</p></div>{% endfor %}
+  </section>
+  <div class="dashboard-stack">
+    <section class="panel-section dashboard-panel" aria-labelledby="home-inbox">
+      <div class="section-heading"><h2 id="home-inbox">Входящие</h2>{{ icon('inbox') }}</div>
+      {% if inbox_unread %}<div class="dashboard-count"><strong>{{ inbox_unread }}</strong><span>Непрочитанные уведомления</span></div>{% else %}<p class="dashboard-zero">Нет новых уведомлений</p>{% endif %}
+      <p class="muted dashboard-hint">Уведомления и согласования вашей школы.</p>
+      <a class="dashboard-inbox-link" href="{{ url_for('inbox', organization_id=organization.id) }}">Открыть входящие {{ icon('chevron') }}</a>
+    </section>
+    <section class="panel-section dashboard-panel" aria-labelledby="home-boards">
+      <div class="section-heading"><h2 id="home-boards">Доски</h2><a href="{{ url_for('boards', organization_id=organization.id) }}">Все доски {{ icon('chevron') }}</a></div>
+      {% for board in boards[:5] %}<a class="dashboard-board" href="{{ url_for('board_detail', organization_id=organization.id, board_id=board.id) }}">{{ icon('boards') }}<strong>{{ board.name }}</strong>{{ icon('chevron') }}</a>{% else %}<div class="empty-state">{{ icon('boards') }}<strong>Пока нет досок</strong><p>Совместная работа над проектами.</p></div>{% endfor %}
+    </section>
+  </div>
 </div>
-{% if role in ('owner','admin') %}<a class="quick-link" href="{{ url_for('members', organization_id=organization.id) }}">{{ icon('members') }}<span><strong>Участники и приглашения</strong><small>Управление доступом к школе</small></span>{{ icon('chevron') }}</a>{% endif %}
+{% if role in ('owner','admin') %}<a class="quick-link dashboard-admin" href="{{ url_for('members', organization_id=organization.id) }}">{{ icon('members') }}<span><strong>Участники и приглашения</strong><small>Управление доступом к школе</small></span>{{ icon('chevron') }}</a>{% endif %}
+</div>
 {% endblock %}

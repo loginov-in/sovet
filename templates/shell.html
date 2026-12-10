@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='settings.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
 </head>
@@ -36,7 +37,8 @@
 <a class="wordmark" href="{{ url_for('organization_home', organization_id=organization.id) }}">sovet<span>.</span></a>
 <a class="workspace-switch" href="{{ url_for('workspace') }}"><span class="org-avatar">{{ organization.name[:1] }}</span><span class="truncate"><strong>{{ organization.name }}</strong><small>Рабочее пространство</small></span>{{ icon('chevron') }}</a>
 <nav aria-label="Основная навигация">
-{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}
+<div class="nav-label">Работа</div>
+{% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
 <div class="nav-label">Управление</div>
 {% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
 {{ nav_link('settings','Настройки') }}

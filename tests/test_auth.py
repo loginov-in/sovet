@@ -90,7 +90,7 @@ def test_duplicate_email(client):
 def test_bad_password_and_limit(client):
     for _ in range(8):
         response = post(client, "/login", email="test-user", password="wrong")
-        assert "Неверная" in response.text
+        assert "Неверный" in response.text
     assert post(client, "/login", email="test-user", password="wrong").status_code == 429
 
 

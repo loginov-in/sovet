@@ -123,40 +123,7 @@ def init_account(app):
         if request.method == "POST":
             if not allow_attempt("register-ip", request.remote_addr or "unknown", 10):
                 return render_template("register.html", error="Слишком много попыток. Повторите позже."), 429
-            email = normalize_email(request.form.get("email", ""))
-            password = request.form.get("password", "")
-            if not email:
-                error = "Введите корректную электронную почту."
-            elif not 12 <= len(password) <= 128:
-                error = "Пароль должен содержать от 12 до 128 символов."
-            elif password != request.form.get("password_confirm", ""):
-                error = "Пароли не совпадают."
-            else:
-                user = User(email=email, password_hash=generate_password_hash(password))
-                db.session.add(user)
-                try:
-                    db.session.commit()
-                except IntegrityError:
-                    db.session.rollback()
-                    error = "Не удалось создать аккаунт. Попробуйте войти."
-                else:
-                    if app.config["REQUIRE_EMAIL_VERIFICATION"]:
-                        from identity import issue
-                        issue(user, "verify")
-                        return redirect(url_for("account_code", purpose="verify"))
-                    session.clear()
-                    login_user(user)
-                    session.permanent = True
-                    session['session_version'] = user.session_version
-                    return redirect(url_for("workspace"))
-        return render_template("register.html", error=error)
-
-    @app.post("/logout")
-    @login_required
-    def logout():
-        logout_user()
-        session.clear()
-        return redirect(url_for("login"))            login = normalize_login(request.form.get("login", ""))
+            login = normalize_login(request.form.get("login", ""))
             password = request.form.get("password", "")
             code = request.form.get("code", "").strip()
             if not login:
