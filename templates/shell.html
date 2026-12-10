@@ -41,7 +41,7 @@
 <div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}<span class="truncate"><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span></a></div>
 </aside>
 <div class="main-frame">
-<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
+<header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="winter-top-link" href="{{ url_for('newyear_page',organization_id=organization.id) }}" aria-label="Новый год 2027"><span aria-hidden="true">❄</span><span class="winter-top-label">2027</span></a><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
 <main class="content" id="main">{% block content %}{% endblock %}</main>
 </div>
 <nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>

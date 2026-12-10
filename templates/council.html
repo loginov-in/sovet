@@ -8,7 +8,7 @@
 {% for unit in units %}
 <section class="panel-section"><div class="heading-row"><h2>{{ unit.name }}</h2>{% if manage %}<button type="button" class="secondary" data-dialog-open="unit-{{ unit.id }}">Управление</button>{% endif %}</div>
 {% for pos in by_unit[unit.id] %}
-<div class="preference-row"><div><strong>{{ pos.name }}</strong>{% for person in by_position[pos.id] %}<div class="member-person">{{ person_avatar(person) }}<span>{{ person.display_name }}</span></div>{% else %}<p>Вакантно</p>{% endfor %}</div>
+<div class="preference-row council-position"><div class="council-position-info"><strong class="council-position-title">{{ pos.name }}</strong><div class="council-position-people">{% for person in by_position[pos.id] %}<div class="member-person">{{ person_avatar(person) }}<span>{{ person.display_name }}</span></div>{% else %}<p class="council-vacant">Вакантно</p>{% endfor %}</div></div>
 {% if manage %}<button type="button" class="secondary" data-dialog-open="position-{{ pos.id }}">Изменить</button>{% endif %}</div>
 {% if manage %}{% include "council_position_dialog.html" %}{% endif %}
 {% else %}<p class="muted">Нет должностей.</p>{% endfor %}

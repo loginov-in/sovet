@@ -93,7 +93,6 @@ def init_organizations(app):
     @app.get("/workspace/<int:organization_id>/newyear")
     @organization_required
     def newyear_page(organization_id):
-        from datetime import date
         from sqlalchemy import func
         from models import Task, Board
         # The named seasonal board is the explicit source of holiday tasks.
