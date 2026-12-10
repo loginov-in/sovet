@@ -9,9 +9,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='identity.css') }}">
 <script defer src="{{ url_for('static', filename='identity.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='winter.css') }}">
 </head>
-<body class="identity-body">
+<body class="identity-body {% block body_class %}{% endblock %}">
 <header class="identity-header"><a class="brand" href="{{ url_for('login') }}" aria-label="SOVET ID">sovet<span>.</span><small>ID</small></a><span class="identity-language" lang="ru">Русский</span></header>
+{% block identity_art %}{% endblock %}
 <main class="auth {% block auth_class %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>

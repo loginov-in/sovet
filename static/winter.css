@@ -1,0 +1,15 @@
+/* Seasonal login only. No external assets or changes to authentication. */
+.winter-art,.winter-brand{display:none}
+.identity-winter .winter-login{--winter-bg:#e9e5fa;--winter-card:#fdfcffd9;--winter-border:#ffffffd9;background:radial-gradient(ellipse at 18% 70%,#c7b9f4 0%,transparent 55%),radial-gradient(ellipse at 90% 15%,#d1d9fa 0%,transparent 60%),var(--winter-bg);grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);grid-template-rows:auto 1fr auto;column-gap:clamp(16px,4vw,70px);padding-inline:clamp(24px,6vw,112px)}
+.identity-winter .winter-login .identity-header,.identity-winter .winter-login .identity-footer{grid-column:1/-1;padding-inline:0;border-color:var(--winter-border)}
+.identity-winter .winter-login .winter-art{display:grid;grid-column:1;grid-row:2;align-self:center;justify-items:center;min-width:0;pointer-events:none}
+.winter-art img{width:100%;height:auto;max-width:720px}
+.identity-winter .winter-login .auth{grid-column:2;grid-row:2;align-self:center;justify-self:center;box-sizing:border-box;width:min(100%,480px);padding:clamp(24px,4vw,44px);border:1px solid var(--winter-border);border-radius:28px;background:var(--winter-card);box-shadow:0 20px 70px #6555a01c;backdrop-filter:blur(20px);margin-block:24px}
+.identity-winter .winter-login .identity-symbol{display:none}
+.identity-winter .winter-login .winter-brand{display:block;text-align:center;font-size:32px;font-weight:750;letter-spacing:-1.6px;margin:0 0 24px;color:var(--id-fg)}
+.winter-brand span{color:#6c4eff}.winter-brand small{color:var(--id-muted);font-size:23px;font-weight:450;letter-spacing:0;margin-left:8px}
+.identity-winter .winter-login .identity-heading{margin-bottom:22px}
+.identity-winter .winter-login .identity-header .brand{visibility:hidden}
+:root[data-theme=dark] .winter-login{--winter-bg:#211d36;--winter-card:#24212fe8;--winter-border:#ffffff22;background:radial-gradient(ellipse at 20% 65%,#49357d 0%,transparent 58%),radial-gradient(ellipse at 90% 10%,#343a67 0%,transparent 50%),var(--winter-bg)}
+@media(prefers-color-scheme:dark){:root[data-theme=system] .winter-login{--winter-bg:#211d36;--winter-card:#24212fe8;--winter-border:#ffffff22;background:radial-gradient(ellipse at 20% 65%,#49357d 0%,transparent 58%),radial-gradient(ellipse at 90% 10%,#343a67 0%,transparent 50%),var(--winter-bg)}}
+@media(max-width:850px){.identity-winter .winter-login{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;padding-inline:20px;gap:0}.identity-winter .winter-login .winter-art{grid-column:1;grid-row:2}.winter-art img{width:min(52vw,210px)}.identity-winter .winter-login .auth{grid-column:1;grid-row:3;width:min(100%,440px);padding:24px;margin-block:0 24px;border-radius:22px}.identity-winter .winter-login .identity-footer{grid-row:4}.identity-winter .winter-login .identity-header{padding-block:14px}.identity-winter .winter-login .winter-brand{margin-bottom:18px}}
