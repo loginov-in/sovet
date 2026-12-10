@@ -218,3 +218,18 @@ class PasskeyChallenge(db.Model):
     purpose = db.Column(db.String(12), nullable=False)
     version = db.Column(db.Integer, nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class TotpFactor(db.Model):
+    __tablename__ = "totp_factors"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    encrypted_secret = db.Column(db.LargeBinary, nullable=False)
+    enabled = db.Column(db.Boolean, nullable=False, default=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    last_step = db.Column(db.BigInteger, nullable=False, default=-1)
+
+
+class RecoveryCode(db.Model):
+    __tablename__ = "recovery_codes"
+    digest = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)

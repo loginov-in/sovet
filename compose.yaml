@@ -16,6 +16,7 @@ services:
     build: .
     environment:
       SESSION_COOKIE_SECURE: 'false' # Local HTTP only
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
       PASSKEY_ORIGIN: ${PASSKEY_ORIGIN:-http://localhost:8000}
       PASSKEY_RP_ID: ${PASSKEY_RP_ID:-localhost}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}

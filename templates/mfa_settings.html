@@ -1,0 +1,16 @@
+<h2>Двухфакторная защита</h2>
+{% if mfa_enabled %}
+<p class="notice success">Подключено. При каждом входе, включая SOVET ID Key, необходим дополнительный код.</p>
+<p class="muted">Если приложение недоступно, используйте один из сохранённых резервных кодов. Отключение требует пароль и второй фактор.</p>
+<button type="button" class="secondary danger" data-dialog-open="disable-mfa">Отключить защиту</button>
+<dialog class="settings-dialog" id="disable-mfa"><h2>Отключить защиту</h2><form method="post" action="{{ url_for('mfa_disable',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label><label>Код приложения или резервный код<input name="code" maxlength="32" autocomplete="one-time-code" required></label><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Отключить</button></div></form></dialog>
+{% elif not mfa_configured %}
+<p class="notice">Администратор сервиса должен настроить ключ шифрования MFA_ENCRYPTION_KEY.</p>
+{% elif mfa_pending %}
+<p>Отсканируйте QR-код в Google Authenticator или другом TOTP-приложении. Затем введите шестизначный код.</p>
+<img src="{{ url_for('mfa_qr',organization_id=organization.id) }}" alt="QR-код настройки Google Authenticator" width="240" height="240">
+<form method="post" action="{{ url_for('mfa_confirm',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="totp-code">Код из приложения</label><input id="totp-code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>Подтвердить подключение</button></form>
+{% else %}
+<p class="muted">После подключения для каждого входа потребуется код из приложения. Сохраните резервные коды, которые будут показаны один раз.</p>
+<form method="post" action="{{ url_for('mfa_start',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="mfa-password">Текущий пароль</label><input id="mfa-password" name="password" type="password" autocomplete="current-password" maxlength="128" required><button>Подключить Google Authenticator</button></form>
+{% endif %}

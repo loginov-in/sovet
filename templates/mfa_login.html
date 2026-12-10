@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Подтверждение входа — SOVET{% endblock %}
+{% block content %}<h1>Подтвердите вход</h1><p>Введите код из приложения-аутентификатора или одноразовый резервный код.</p>{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="code">Код подтверждения</label><input id="code" name="code" autocomplete="one-time-code" maxlength="32" required autofocus><button type="submit">Подтвердить</button></form><p class="footer"><a href="{{ url_for('login') }}">Вернуться ко входу</a></p>{% endblock %}

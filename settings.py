@@ -52,9 +52,13 @@ def init_settings(app):
     @organization_required
     def settings_page(organization_id):
         tab = request.args.get("tab", "account")
-        if tab not in ("account", "security", "appearance"):
+        if tab not in ("account", "security", "appearance", "totp"):
             abort(404)
+        from mfa import cipher, factor, recent_pending
+        row = factor(current_user.id) if tab == "totp" else None
         return render_template("settings.html", organization=g.organization, role=g.membership.role,
+                               mfa_configured=bool(cipher()), mfa_enabled=bool(row and row.enabled),
+                               mfa_pending=recent_pending(row) and session.get("mfa_enroll") == current_user.session_version,
                                section="settings", tab=tab,
                                passkey_list=__import__("passkeys").keys(current_user.id) if tab == "security" else [])
 

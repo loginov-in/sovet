@@ -104,14 +104,11 @@ def init_account(app):
             ip = request.remote_addr or "unknown"
             if not allow_attempt("login-ip", ip, 50) or not allow_attempt("login-account", email or "invalid", 8):
                 return render_template("login.html", error="Слишком много попыток. Повторите позже."), 429
-            user = db.session.scalar(select(User).where(User.email == email)) if email else None
+            user = db.session.scalar(select(User).where(User.email == email).with_for_update()) if email else None
             valid = len(password) <= 128 and check_password_hash(user.password_hash if user else DUMMY_HASH, password)
             if user and valid:
-                session.clear()
-                login_user(user)
-                session.permanent = True
-                session['session_version'] = user.session_version
-                return redirect(url_for("workspace"))
+                from mfa import finish_primary
+                return redirect(finish_primary(user))
             error = "Неверный логин или пароль."
         return render_template("login.html", error=error)
 

@@ -8,3 +8,6 @@ Flask-WTF>=1.2,<2
 email-validator>=2.2,<3
 Pillow>=13.0.0,<14
 webauthn>=2.2,<3
+pyotp>=2.9,<3
+qrcode>=8,<9
+cryptography>=46,<50

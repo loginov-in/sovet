@@ -1,0 +1,3 @@
+{% extends "settings_shell.html" %}
+{% block title %}Резервные коды — SOVET{% endblock %}
+{% block content %}<h1>Сохраните резервные коды</h1><p>Двухфакторная защита подключена. Эти коды показываются только один раз. Каждый заменяет один код приложения при входе. Храните их отдельно от пароля.</p><section class="panel-section">{% for code in codes %}<p><code>{{ code }}</code></p>{% endfor %}</section><a class="primary-link" href="{{ url_for('settings_page',organization_id=organization.id,tab='totp') }}">Готово</a>{% endblock %}

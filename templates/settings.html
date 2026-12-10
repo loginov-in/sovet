@@ -2,8 +2,8 @@
 {% block title %}Настройки — SOVET{% endblock %}{% block crumb %}Настройки{% endblock %}
 {% block content %}
 <div class="preferences-content">
-{% set titles={'account':'Учётная запись','security':'Безопасность и вход','appearance':'Внешний вид'} %}
-<header class="page-heading"><h1>{{ titles[tab] }}</h1><p>{{ {'account':'Просмотрите данные своей учётной записи','security':'Управляйте доступом к аккаунту','appearance':'Настройте внешний вид приложения'}[tab] }}</p></header>
+{% set titles={'account':'Учётная запись','security':'Безопасность и вход','appearance':'Внешний вид','totp':'Google Authenticator'} %}
+<header class="page-heading"><h1>{{ titles[tab] }}</h1><p>{{ {'account':'Просмотрите данные своей учётной записи','security':'Управляйте доступом к аккаунту','appearance':'Настройте внешний вид приложения','totp':'Двухфакторная защита SOVET ID'}[tab] }}</p></header>
 {% for category,message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}" role="status">{{ message }}</div>{% endfor %}
 {% if tab == 'account' %}
 <h2>Сведения</h2>
@@ -13,9 +13,12 @@
 {% elif tab == 'security' %}
 <h2>SOVET ID</h2>
 {% include "passkey_settings.html" %}
+<div class="preference-row"><div><strong>Google Authenticator</strong><p>Дополнительное подтверждение входа</p></div><a href="{{ url_for('settings_page',organization_id=organization.id,tab='totp') }}">Настроить</a></div>
 <h2>Доступ к аккаунту</h2>
 <div class="preference-row"><div><strong>Пароль</strong><p>Измените пароль для входа</p></div><button type="button" class="secondary" data-dialog-open="edit-password">Изменить пароль</button><dialog class="settings-dialog" id="edit-password" aria-labelledby="edit-password-title"><h2 id="edit-password-title">Изменить пароль</h2><form method="post" action="{{ url_for('change_password', organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="old">Текущий пароль</label><input id="old" name="old_password" type="password" autocomplete="current-password" maxlength="128" required><label for="new">Новый пароль</label><input id="new" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><label for="confirm">Повторите пароль</label><input id="confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Изменить пароль</button></div></form></dialog></div>
 <div class="preference-row"><div><strong>Другие сессии</strong><p>Завершите вход на остальных устройствах</p></div><form method="post" action="{{ url_for('revoke_sessions', organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Завершить другие сессии</button></form></div>
+{% elif tab == "totp" %}
+{% include "mfa_settings.html" %}
 {% else %}
 <h2>Интерфейс</h2><div class="preference-row"><div><label for="theme">Тема</label><p>Внешний вид на этом устройстве</p></div><select id="theme" data-theme-picker><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="system">Системная</option></select></div>
 {% endif %}

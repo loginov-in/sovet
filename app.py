@@ -23,6 +23,7 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv('SESSION_COOKIE_SECURE', 'true').lower() != 'false',
         MAX_CONTENT_LENGTH=32 * 1024,
+        MFA_ENCRYPTION_KEY=os.getenv("MFA_ENCRYPTION_KEY", ""),
         PASSKEY_ORIGIN=os.getenv("PASSKEY_ORIGIN", ""),
         PASSKEY_RP_ID=os.getenv("PASSKEY_RP_ID", ""),
         PRODUCTION=os.getenv('SOVET_ENV') == 'production',
@@ -65,6 +66,8 @@ def create_app(config=None):
     init_settings(app)
     from passkeys import init_passkeys
     init_passkeys(app)
+    from mfa import init_mfa
+    init_mfa(app)
     from inbox import init_inbox
     init_inbox(app)
     from identity import init_identity

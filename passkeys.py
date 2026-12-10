@@ -199,12 +199,8 @@ def init_passkeys(app):
                 expected_rp_id=rp, expected_origin=origin, credential_public_key=key.public_key,
                 credential_current_sign_count=key.sign_count, require_user_verification=True)
             key.sign_count = verified.new_sign_count
-            db.session.commit()
         except (WebAuthnException, ValueError, TypeError):
             db.session.rollback()
             abort(400)
-        session.clear()
-        login_user(user)
-        session.permanent = True
-        session["session_version"] = user.session_version
-        return jsonify(redirect=url_for("workspace"))
+        from mfa import finish_primary
+        return jsonify(redirect=finish_primary(user))

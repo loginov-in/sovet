@@ -173,3 +173,34 @@ def test_fullscreen_settings_shell(setup):
         assert db.session.get(Organization, org).name == "A"
         assert db.session.get(Organization, org).kind == "gymnasium"
     assert "Моя организация" not in member.get(base + "/settings").text
+
+
+def test_totp_login_gate_and_recovery(setup):
+    import pyotp
+    from cryptography.fernet import Fernet
+    from models import TotpFactor, RecoveryCode
+    app, (org, _, ids) = setup
+    app.config["MFA_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+    c = login(app, "owner")
+    base = f"/workspace/{org}"
+    assert post(c, base + "/mfa/start", password="wrong").status_code == 403
+    assert post(c, base + "/mfa/start", password="test-password-1234").status_code == 303
+    assert c.get(base + "/mfa/qr").mimetype == "image/png"
+    with app.app_context():
+        row = db.session.get(TotpFactor, ids[0])
+        secret = Fernet(app.config["MFA_ENCRYPTION_KEY"].encode()).decrypt(row.encrypted_secret).decode()
+        assert not row.enabled
+    code = pyotp.TOTP(secret).now()
+    response = post(c, base + "/mfa/confirm", code=code)
+    assert response.status_code == 200
+    codes = re.findall(r"<code>([0-9a-f]{32})</code>", response.text)
+    assert len(codes) == 8
+    fresh = app.test_client()
+    response = fresh.post("/login", data={"csrf_token":token(fresh,"/login"),"login":"owner@example.com","password":"test-password-1234"})
+    assert response.location.endswith("/login/verify")
+    assert fresh.get(base).status_code == 302
+    assert fresh.post("/login/verify", data={"csrf_token":token(fresh,"/login/verify"),"code":code}).status_code == 200
+    assert fresh.post("/login/verify", data={"csrf_token":token(fresh,"/login/verify"),"code":codes[0]}).status_code == 302
+    assert fresh.get(base).status_code == 200
+    with app.app_context():
+        assert db.session.query(RecoveryCode).filter_by(user_id=ids[0]).count() == 7
