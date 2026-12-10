@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Регистрация — SOVET{% endblock %}
 {% block content %}
-<h1>Создание аккаунта</h1>
+<div class="identity-heading"><img class="identity-symbol" src="{{ url_for('static',filename='identity-shield.svg') }}" alt="" width="100" height="100"><h1>Создайте SOVET ID</h1><p>Присоединитесь к организации по индивидуальному коду.</p></div>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="post">
+<form method="post" class="identity-form" data-identity-submit>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="login">Логин</label>
-    <input id="login" name="login" type="text" autocomplete="username" maxlength="64" required>
-    <label for="code">Индивидуальный код от администрации</label><input id="code" name="code" maxlength="128" required autocomplete="off">
+    <input id="login" name="login" type="text" autocomplete="username" maxlength="64" placeholder="Например, alexey" required>
+    <label for="code">Код приглашения</label><input id="code" name="code" maxlength="128" required autocomplete="off">
     <label for="password">Пароль</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
     <p class="hint">Минимум 12 символов</p>

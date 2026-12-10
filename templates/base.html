@@ -1,16 +1,19 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="system">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}SOVET{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}SOVET ID{% endblock %}</title>
+<script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='identity.css') }}">
+<script defer src="{{ url_for('static', filename='identity.js') }}"></script>
 </head>
-<body>
-    <main class="auth {% block auth_class %}{% endblock %}">
-        <a class="brand" href="{{ url_for('login') }}">sovet<span>.</span></a>
-        {% block content %}{% endblock %}
-    </main>
-</body>
-</html>
+<body class="identity-body">
+<header class="identity-header"><a class="brand" href="{{ url_for('login') }}" aria-label="SOVET ID">sovet<span>.</span><small>ID</small></a><span class="identity-language" lang="ru">Русский</span></header>
+<main class="auth {% block auth_class %}{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+<footer class="identity-footer"><span>© SOVET</span><a href="{{ url_for('privacy') }}">Конфиденциальность</a></footer>
+</body></html>

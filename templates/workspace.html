@@ -2,7 +2,7 @@
 {% block title %}Рабочие пространства — SOVET{% endblock %}
 {% block auth_class %}workspace-auth{% endblock %}
 {% block content %}
-<h1>Рабочие пространства</h1>
+<div class="identity-heading"><h1>Рабочие пространства</h1></div>
 <p class="hint workspace-subtitle">Выберите организацию или подключите новую.</p><p class="workspace-account">{{ current_user.email }}</p>
 <div class="spaces">
 {% for org, role in spaces %}
