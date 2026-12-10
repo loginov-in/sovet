@@ -32,7 +32,7 @@
 {% for key,label in navigation if key != 'more' %}{{ nav_link(key,label) }}{% endfor %}
 <div class="nav-label">Управление</div>
 {% if role in ('owner','admin') %}{{ nav_link('organization','Моя организация') }}{% endif %}
-{{ nav_link('more','Ещё') }}
+{% if role in ('owner','admin') %}{{ nav_link('members','Участники') }}{% endif %}
 {{ nav_link('settings','Настройки') }}
 </nav>
 <div class="sidebar-bottom"><a class="profile-link" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}<span class="truncate"><strong>{{ current_user.display_name }}</strong><small>Мой профиль</small></span></a></div>
