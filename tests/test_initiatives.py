@@ -29,6 +29,8 @@ def test_public_idea_to_private_dashboard_and_task(setup):
         idea_id = db.session.scalar(select(PublicIdea.id))
     detail = f"{dashboard}/{idea_id}"
     assert fields["title"] in member.get(dashboard).text
+    assert "Вынести решение" in owner.get(detail).text
+    assert "Вынести решение" not in member.get(detail).text
     assert outsider.get(detail).status_code == 404
     assert outsider.get(f"/workspace/{other}/initiatives/{idea_id}").status_code == 404
     assert post(member, detail + "/comment", body="Уточним место у библиотекаря.").status_code == 303
@@ -43,6 +45,8 @@ def test_public_idea_to_private_dashboard_and_task(setup):
         task_id = db.session.get(PublicIdea, idea_id).task_id
     task = f"/workspace/{org}/tasks/{task_id}"
     assert task in member.get(detail).text
+    assert "Поддерживаем." in member.get(detail).text
+    assert "Вынести решение" not in owner.get(detail).text
     assert detail in member.get(task).text
     assert "<dt>Всего поручений</dt><dd>1</dd>" in member.get(dashboard).text
     assert "<dt>Принято идей</dt><dd>1</dd>" in member.get(dashboard).text

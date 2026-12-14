@@ -16,3 +16,13 @@ if (initiativeShare && navigator.clipboard) {
     }
   });
 }
+
+const decisionDialog = document.getElementById("initiative-decision-dialog");
+if (decisionDialog && typeof decisionDialog.showModal === "function") {
+  const decisionContent = document.querySelector("[data-decision-content]");
+  const openDecision = document.querySelector("[data-open-decision]");
+  decisionDialog.append(decisionContent);
+  openDecision.hidden = false;
+  openDecision.addEventListener("click", () => decisionDialog.showModal());
+  decisionDialog.addEventListener("close", () => openDecision.focus());
+}

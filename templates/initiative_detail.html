@@ -1,52 +1,77 @@
 {% extends "shell.html" %}
 {% block title %}{{ idea.title }} — SOVET{% endblock %}
 {% block crumb %}Банк инициатив{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='initiatives.css') }}">
+<script defer src="{{ url_for('static', filename='initiatives.js') }}"></script>
+{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <a class="switch-link" href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">К банку инициатив</a>
-  <h1>{{ idea.title }}</h1>
-  <p>{{ idea_statuses[idea.status] }}</p>
-</div>
-<section class="panel-section">
-  <h2>Предложение</h2>
-  <p class="task-description">{{ idea.description }}</p>
-</section>
-<section class="panel-section form-panel">
-  <h2>Обсуждение</h2>
-  {% for comment, author in comments %}
-  <article>
-    <strong>{{ author.display_name if author else 'Участник ШУС' }}</strong>
-    <p class="task-description">{{ comment.body }}</p>
-  </article>
-  {% else %}
-  <p>Комментариев пока нет.</p>
-  {% endfor %}
-  <form method="post" action="{{ url_for('initiative_comment', organization_id=organization.id, idea_id=idea.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="body">Комментарий</label>
-    <textarea id="body" name="body" rows="3" maxlength="2000" required></textarea>
-    <button class="secondary">Добавить комментарий</button>
-  </form>
-</section>
-{% if idea.status != 'pending' or role in ('owner', 'admin') %}
-<section class="panel-section form-panel">
-  <h2>Решение ШУС</h2>
-  {% if idea.status == 'pending' %}
-  <form method="post" action="{{ url_for('initiative_decision', organization_id=organization.id, idea_id=idea.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="decision">Объяснение решения</label>
-    <textarea id="decision" name="decision" rows="3" maxlength="2000" required></textarea>
-    <div class="heading-row">
+{% set can_decide = idea.status == 'pending' and role in ('owner', 'admin') %}
+<div class="initiative-detail">
+  <header class="page-heading initiative-detail-heading">
+    <a class="switch-link" href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">{{ icon('back') }} К банку инициатив</a>
+    <h1>{{ idea.title }}</h1>
+    <div class="initiative-detail-meta">
+      <span class="initiative-status status-{{ idea.status }}">{{ idea_statuses[idea.status] }}</span>
+      <time datetime="{{ date.isoformat() }}">{{ date.strftime('%d.%m.%Y') }}</time>
+      {% if can_decide %}
+      <button type="button" class="initiative-decision-open" data-open-decision aria-haspopup="dialog" aria-controls="initiative-decision-dialog" hidden>Вынести решение</button>
+      {% endif %}
+    </div>
+  </header>
+  <div class="panel-section initiative-detail-body">
+    <section aria-labelledby="idea-proposal-heading">
+      <h2 id="idea-proposal-heading">Предложение</h2>
+      <p class="initiative-text">{{ idea.description }}</p>
+    </section>
+    {% if idea.status != 'pending' %}
+    <section aria-labelledby="idea-result-heading">
+      <h2 id="idea-result-heading">Решение ШУС</h2>
+      <p class="initiative-text">{{ idea.decision }}</p>
+      {% if idea.task_id %}
+      <a class="primary-link initiative-task-link" href="{{ url_for('task_detail', organization_id=organization.id, task_id=idea.task_id) }}">Открыть поручение</a>
+      {% endif %}
+    </section>
+    {% endif %}
+    <section aria-labelledby="idea-comments-heading">
+      <h2 id="idea-comments-heading">Обсуждение</h2>
+      {% if comments %}
+      <ul class="initiative-discussion">
+        {% for comment, author in comments %}
+        <li>
+          <strong>{{ author.display_name if author else 'Участник ШУС' }}</strong>
+          <p class="initiative-text">{{ comment.body }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="initiative-discussion-empty">Комментариев пока нет.</p>
+      {% endif %}
+      <form class="initiative-comment-form" method="post" action="{{ url_for('initiative_comment', organization_id=organization.id, idea_id=idea.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="body">Комментарий</label>
+        <textarea id="body" name="body" rows="2" maxlength="2000" required></textarea>
+        <button class="secondary">Добавить комментарий</button>
+      </form>
+    </section>
+  </div>
+  {% if can_decide %}
+  <section class="panel-section initiative-decision-content" data-decision-content aria-labelledby="idea-decision-heading">
+    <h2 id="idea-decision-heading">Решение ШУС</h2>
+    <p class="initiative-decision-title">{{ idea.title }}</p>
+    <form class="initiative-decision-form" method="post" action="{{ url_for('initiative_decision', organization_id=organization.id, idea_id=idea.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="decision">Объяснение решения</label>
+      <textarea id="decision" name="decision" rows="4" maxlength="2000" required></textarea>
       <button name="status" value="accepted">Принять и создать поручение</button>
       <button class="secondary" name="status" value="rejected">Отклонить</button>
-    </div>
-  </form>
-  {% else %}
-  <p class="task-description">{{ idea.decision }}</p>
-  {% if idea.task_id %}
-  <a class="primary-link" href="{{ url_for('task_detail', organization_id=organization.id, task_id=idea.task_id) }}">Открыть поручение</a>
+    </form>
+  </section>
+  <dialog class="initiative-decision-dialog" id="initiative-decision-dialog" aria-labelledby="idea-decision-heading">
+    <form method="dialog" class="initiative-decision-close">
+      <button type="submit" class="secondary" aria-label="Закрыть панель решения">×</button>
+    </form>
+  </dialog>
   {% endif %}
-  {% endif %}
-</section>
-{% endif %}
+</div>
 {% endblock %}
