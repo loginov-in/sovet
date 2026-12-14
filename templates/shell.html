@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='winter.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='winter-experience.css',v='2027.6') }}">
 <script defer src="{{ url_for('static',filename='winter-experience.js',v='2027.6') }}"></script>
+{% block page_styles %}{% endblock %}
 </head>
 {% from "ui_macros.html" import icon, org_avatar, person_avatar with context %}
 {% set active = section|default('home') %}

@@ -1,25 +1,56 @@
 {% extends "shell.html" %}
+{% from "ui_macros.html" import icon %}
 {% block title %}Мероприятия ШУС — SOVET{% endblock %}
 {% block crumb %}Мероприятия ШУС{% endblock %}
-{% macro event_row(event) %}
-<a class="approval-row" href="{{ url_for('event_detail', organization_id=organization.id, event_id=event.id) }}">
-  <span><strong>{{ event.title }}</strong><br><time datetime="{{ event_start(event).isoformat() }}">{{ event_start(event).astimezone(moscow).strftime('%d.%m.%Y, %H:%M') }} МСК</time></span>
-  {% if event.id in registered %}<span>Вы записаны</span>{% endif %}
-</a>
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}">{% endblock %}
+{% macro event_row(event, is_past=false) %}
+{% set months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'] %}
+{% set local = event_start(event).astimezone(moscow) %}
+<li>
+  <a class="event-card" href="{{ url_for('event_detail', organization_id=organization.id, event_id=event.id) }}">
+    <span class="event-date" aria-hidden="true">
+      <strong>{{ local.day }}</strong>
+      <span>{{ months[local.month - 1] }}</span>
+    </span>
+    <div class="event-card-body">
+      <h3>{{ event.title }}</h3>
+      <time datetime="{{ local.isoformat() }}">{{ local.strftime('%d.%m.%Y, %H:%M') }} МСК</time>
+      {% if event.description %}<p>{{ event.description }}</p>{% endif %}
+    </div>
+    {% if not is_past or event.id in registered %}
+    <span class="event-status{% if event.id in registered or event.registration_open %} event-status-accent{% endif %}">
+      {% if event.id in registered %}Вы записаны{% elif event.registration_open %}Запись открыта{% else %}Запись закрыта{% endif %}
+    </span>
+    {% endif %}
+    <span class="event-chevron">{{ icon('chevron') }}</span>
+  </a>
+</li>
 {% endmacro %}
 {% block content %}
-<div class="page-heading">
-  <h1>Мероприятия ШУС</h1>
-  {% if can_manage %}<a class="primary-link" href="{{ url_for('event_create', organization_id=organization.id) }}">Создать мероприятие</a>{% endif %}
+<div class="events-page">
+  <div class="page-heading events-heading">
+    <h1>Мероприятия ШУС</h1>
+    {% if can_manage %}
+    <a class="primary-link event-create" href="{{ url_for('event_create', organization_id=organization.id) }}">{{ icon('add') }}Создать мероприятие</a>
+    {% endif %}
+  </div>
+  <section class="event-group" aria-labelledby="upcoming-events">
+    <h2 id="upcoming-events">Ближайшие</h2>
+    {% if upcoming %}
+    <ul class="event-list">
+      {% for event in upcoming %}{{ event_row(event) }}{% endfor %}
+    </ul>
+    {% else %}
+    <p class="event-empty">Пока нет предстоящих мероприятий.</p>
+    {% endif %}
+  </section>
+  {% if past %}
+  <section class="event-group event-group-past" aria-labelledby="past-events">
+    <h2 id="past-events">Прошедшие</h2>
+    <ul class="event-list">
+      {% for event in past %}{{ event_row(event, is_past=true) }}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 </div>
-<section class="panel-section">
-  <h2>Ближайшие</h2>
-  {% for event in upcoming %}{{ event_row(event) }}{% else %}<p>Пока нет предстоящих мероприятий.</p>{% endfor %}
-</section>
-{% if past %}
-<section class="panel-section">
-  <h2>Прошедшие</h2>
-  {% for event in past %}{{ event_row(event) }}{% endfor %}
-</section>
-{% endif %}
 {% endblock %}
