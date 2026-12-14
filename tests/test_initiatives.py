@@ -46,6 +46,11 @@ def test_public_idea_to_private_dashboard_and_task(setup):
     assert detail in member.get(task).text
     assert "<dt>Всего поручений</dt><dd>1</dd>" in member.get(dashboard).text
     assert "<dt>Принято идей</dt><dd>1</dd>" in member.get(dashboard).text
+    accepted = member.get(dashboard + "?status=accepted").text
+    assert fields["title"] in accepted
+    assert 'aria-label="Комментариев: 1"' in accepted
+    assert fields["title"] not in member.get(dashboard + "?status=pending").text
+    assert member.get(dashboard + "?status=unknown").status_code == 404
     assert "<dt>Всего поручений</dt><dd>0</dd>" in outsider.get(f"/workspace/{other}/initiatives").text
 
     assert post(owner, dashboard + "/intake", state="closed").status_code == 303

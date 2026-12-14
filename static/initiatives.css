@@ -1,24 +1,227 @@
-.initiative-summary dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+.initiative-heading,
+.initiative-title,
+.initiative-actions,
+.initiative-filters,
+.initiative-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.initiative-heading {
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.initiative-title h1 {
+  margin: 0;
+}
+
+.initiative-intake-label,
+.initiative-status {
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.initiative-intake-label.is-open {
+  color: var(--fg);
+}
+
+.initiative-intake-label.is-open::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #228b53;
+}
+
+.initiative-actions {
+  position: relative;
+}
+
+.initiative-menu {
+  position: relative;
+}
+
+.initiative-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  list-style: none;
+  cursor: pointer;
+  font-size: 1.3rem;
+}
+
+.initiative-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.initiative-menu-popover {
+  position: absolute;
+  z-index: 3;
+  inset: calc(100% + 6px) 0 auto auto;
+  width: min(230px, calc(100vw - 32px));
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 26px #0002;
+}
+
+.initiative-menu-popover > a {
+  display: block;
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.initiative-menu-popover > a:hover {
+  background: var(--hover);
+}
+
+.initiative-menu-popover button {
+  width: 100%;
+}
+
+.initiative-copy-feedback:not(:empty) {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+.initiative-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+  align-items: start;
+  gap: 14px;
+}
+
+.initiative-filters {
+  margin-bottom: 16px;
+  gap: 6px;
+}
+
+.initiative-filters a {
+  display: inline-flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: .88rem;
+}
+
+.initiative-filters a[aria-current] {
+  background: var(--selected);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+
+.initiative-filters a span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.initiative-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.initiative-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.initiative-row:hover {
+  background: var(--hover);
+}
+
+.initiative-row-title {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.initiative-row-title time,
+.initiative-comment-count,
+.initiative-row-arrow,
+.initiative-empty {
+  color: var(--muted);
+}
+
+.initiative-status.status-pending {
+  background: var(--selected);
+  color: var(--accent-text);
+}
+
+.initiative-status.status-accepted {
+  background: color-mix(in srgb, #228b53 14%, var(--surface));
+  color: light-dark(#176039, #a4e4b7);
+}
+
+.initiative-status.status-rejected {
+  color: var(--danger);
+}
+
+.initiative-comment-count,
+.initiative-row-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.initiative-comment-count svg,
+.initiative-row-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.initiative-row-arrow {
+  grid-column: -2;
+}
+
+.initiative-pagination {
+  margin-top: 12px;
+}
+
+.initiative-summary h3 {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.initiative-summary dl {
   margin: 0;
 }
 
 .initiative-summary dl > div {
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--hover);
-}
-
-.initiative-summary dt {
-  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .initiative-summary dd {
-  margin: 4px 0 0;
-  font-size: 1.5rem;
+  margin: 0;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .public-idea-form textarea {
@@ -31,4 +234,36 @@
   background: transparent;
   border: 1px solid var(--line, currentColor);
   border-radius: 10px;
+}
+
+@media (max-width: 1050px) {
+  .initiative-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .initiative-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .initiative-row-title {
+    grid-column: 1 / span 2;
+  }
+
+  .initiative-status {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .initiative-comment-count {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .initiative-row-arrow {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
 }
