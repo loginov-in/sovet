@@ -94,3 +94,60 @@
   narrow.addEventListener("change", render);
   render();
 })();
+
+document.querySelectorAll("[data-event-invitation]").forEach(section => {
+  const button = section.querySelector("[data-copy-invitation]");
+  const invitation = section.querySelector("[data-invitation-text]");
+  const status = section.querySelector("[data-copy-status]");
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(invitation.textContent);
+      status.textContent = "Приглашение скопировано.";
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(invitation);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = "Текст выделен. Скопируйте его вручную.";
+    }
+  });
+});
+
+(() => {
+  const placeholder = document.querySelector("[data-events-loading]");
+  if (!placeholder) return;
+
+  const main = placeholder.parentElement;
+  const destination = new URL(placeholder.dataset.eventsLoading, location.href);
+  let showTimer;
+  let resetTimer;
+
+  function reset() {
+    clearTimeout(showTimer);
+    clearTimeout(resetTimer);
+    placeholder.hidden = true;
+    main.removeAttribute("data-loading-events");
+  }
+
+  window.addEventListener("pagehide", reset);
+  window.addEventListener("pageshow", reset);
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    const link = event.target.closest("a[href]");
+    if (!link || link.hasAttribute("download") ||
+        (link.target && link.target !== "_self") ||
+        link.href !== destination.href || link.href === location.href) return;
+
+    reset();
+    showTimer = setTimeout(() => {
+      placeholder.hidden = false;
+      main.setAttribute("data-loading-events", "");
+    }, 180);
+    resetTimer = setTimeout(reset, 15000);
+  });
+})();

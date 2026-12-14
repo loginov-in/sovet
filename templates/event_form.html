@@ -1,10 +1,15 @@
 {% extends "shell.html" %}
-{% block title %}Новое мероприятие — SOVET{% endblock %}
+{% set heading = 'Редактировать мероприятие' if event else 'Новое мероприятие' %}
+{% block title %}{{ heading }} — SOVET{% endblock %}
 {% block crumb %}Мероприятия ШУС{% endblock %}
 {% block content %}
 <div class="page-heading">
+  {% if event %}
+  <a href="{{ url_for('event_detail', organization_id=organization.id, event_id=event.id) }}">К мероприятию</a>
+  {% else %}
   <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
-  <h1>Новое мероприятие</h1>
+  {% endif %}
+  <h1>{{ heading }}</h1>
 </div>
 <section class="panel-section form-panel">
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -16,7 +21,7 @@
     <textarea id="description" name="description" maxlength="5000" rows="5">{{ values.get('description', '') }}</textarea>
     <label for="starts_at">Начало по Москве</label>
     <input id="starts_at" name="starts_at" type="datetime-local" value="{{ values.get('starts_at', '') }}" required>
-    <button>Создать и открыть запись</button>
+    <button>{{ 'Сохранить изменения' if event else 'Создать и открыть запись' }}</button>
   </form>
 </section>
 {% endblock %}
