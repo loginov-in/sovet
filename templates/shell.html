@@ -46,7 +46,21 @@
 </aside>
 <div class="main-frame">
 <header class="topbar"><a class="mobile-org workspace-switch" href="{{ url_for('workspace') }}">{{ org_avatar() }}<strong class="truncate">{{ organization.name }}</strong>{{ icon('chevron') }}</a><span class="desktop-crumb">{{ organization.name }} <span>/</span> {% block crumb %}Главная{% endblock %}</span><a class="winter-top-link" href="{{ url_for('newyear_page',organization_id=organization.id) }}" aria-label="Новый год 2027"><span aria-hidden="true">❄</span><span class="winter-top-label">2027</span></a><a class="top-avatar" aria-label="Мой профиль" href="{{ url_for('organization_section', organization_id=organization.id, section='profile') }}">{{ person_avatar(current_user) }}</a></header>
-<main class="content" id="main">{% block content %}{% endblock %}</main>
+<main class="content" id="main">
+{% block content %}{% endblock %}
+<section class="events-loading" data-events-loading="{{ url_for('event_list', organization_id=organization.id) }}" hidden>
+  <div class="page-heading"><h1>Мероприятия ШУС</h1></div>
+  <p role="status">Загрузка мероприятий…</p>
+  <div class="events-loading-cards" aria-hidden="true">
+    {% for _ in range(3) %}
+    <div class="events-loading-card">
+      <span class="events-loading-date"></span>
+      <span class="events-loading-lines"><span></span><span></span></span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+</main>
 </div>
 <nav class="tabbar" aria-label="Мобильная навигация">{% for key,label in navigation %}{{ nav_link(key,label) }}{% endfor %}</nav>
 <dialog id="winter-dialog" aria-label="Вместе в 2027"></dialog>
