@@ -1,0 +1,22 @@
+{% extends "shell.html" %}
+{% block title %}Новое мероприятие — SOVET{% endblock %}
+{% block crumb %}Мероприятия ШУС{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
+  <h1>Новое мероприятие</h1>
+</div>
+<section class="panel-section form-panel">
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="title">Название</label>
+    <input id="title" name="title" maxlength="200" value="{{ values.get('title', '') }}" required>
+    <label for="description">Описание</label>
+    <textarea id="description" name="description" maxlength="5000" rows="5">{{ values.get('description', '') }}</textarea>
+    <label for="starts_at">Начало по Москве</label>
+    <input id="starts_at" name="starts_at" type="datetime-local" value="{{ values.get('starts_at', '') }}" required>
+    <button>Создать и открыть запись</button>
+  </form>
+</section>
+{% endblock %}

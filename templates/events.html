@@ -1,0 +1,25 @@
+{% extends "shell.html" %}
+{% block title %}Мероприятия ШУС — SOVET{% endblock %}
+{% block crumb %}Мероприятия ШУС{% endblock %}
+{% macro event_row(event) %}
+<a class="approval-row" href="{{ url_for('event_detail', organization_id=organization.id, event_id=event.id) }}">
+  <span><strong>{{ event.title }}</strong><br><time datetime="{{ event_start(event).isoformat() }}">{{ event_start(event).astimezone(moscow).strftime('%d.%m.%Y, %H:%M') }} МСК</time></span>
+  {% if event.id in registered %}<span>Вы записаны</span>{% endif %}
+</a>
+{% endmacro %}
+{% block content %}
+<div class="page-heading">
+  <h1>Мероприятия ШУС</h1>
+  {% if can_manage %}<a class="primary-link" href="{{ url_for('event_create', organization_id=organization.id) }}">Создать мероприятие</a>{% endif %}
+</div>
+<section class="panel-section">
+  <h2>Ближайшие</h2>
+  {% for event in upcoming %}{{ event_row(event) }}{% else %}<p>Пока нет предстоящих мероприятий.</p>{% endfor %}
+</section>
+{% if past %}
+<section class="panel-section">
+  <h2>Прошедшие</h2>
+  {% for event in past %}{{ event_row(event) }}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

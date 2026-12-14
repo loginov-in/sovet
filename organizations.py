@@ -113,10 +113,14 @@ def init_organizations(app):
         year_done = db.session.scalar(select(func.count(Task.id)).where(*scope, Task.status == "done"))
         my_year_done = db.session.scalar(select(func.count(Task.id)).where(*scope, Task.status == "done",
             select(TaskAssignee.task_id).where(TaskAssignee.task_id == Task.id, TaskAssignee.user_id == current_user.id).exists()))
+        from pathlib import Path
+        from flask import current_app
+        art_dir = Path(current_app.static_folder) / "winter-2027"
+        winter_art = all((art_dir / name).is_file() for name in ("hero.webp", "first.webp", "tasks.webp", "future.webp", "secrets.webp"))
         template = "newyear_fragment.html" if request.args.get("fragment") == "1" else "newyear.html"
         return render_template(template, organization=g.organization, role=g.membership.role,
                                section="newyear", tasks=tasks, counts=counts, board=board,
-                               year_total=year_total, year_done=year_done, my_year_done=my_year_done)
+                               year_total=year_total, year_done=year_done, my_year_done=my_year_done, winter_art=winter_art)
 
     @app.post("/workspace/<int:organization_id>/newyear/board")
     @organization_required
