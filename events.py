@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import abort, g, redirect, render_template, request, url_for
+from flask import abort, g, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -45,6 +45,11 @@ def event_redirect(organization_id, event_id):
 def init_events(app):
     base = "/workspace/<int:organization_id>/events"
 
+    @app.before_request
+    def remember_invited_event():
+        if request.endpoint == "event_detail" and not current_user.is_authenticated:
+            session["event_after_login"] = url_for("event_detail", **request.view_args)
+
     @app.get(base)
     @organization_required
     def event_list(organization_id):
@@ -64,12 +69,29 @@ def init_events(app):
         )
 
     @app.route(base + "/new", methods=["GET", "POST"])
+    @app.route(base + "/<int:event_id>/edit", methods=["GET", "POST"], endpoint="event_edit")
     @organization_required
-    def event_create(organization_id):
+    def event_create(organization_id, event_id=None):
         if g.membership.role not in MANAGERS:
             abort(403)
-        if request.method == "GET":
-            return event_page("event_form.html", values={})
+        saving = request.method == "POST"
+        if saving:
+            lock_manager(organization_id)
+        event = None
+        values = {}
+        if event_id is not None:
+            event = scoped_event(organization_id, event_id, lock=saving)
+            if event_start(event) <= utcnow():
+                return render_template(
+                    "error.html", status=409, message="Мероприятие уже началось.",
+                ), 409
+            values = {
+                "title": event.title,
+                "description": event.description,
+                "starts_at": event_start(event).astimezone(MOSCOW).strftime("%Y-%m-%dT%H:%M"),
+            }
+        if not saving:
+            return event_page("event_form.html", event=event, values=values)
 
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
@@ -85,17 +107,17 @@ def init_events(app):
         elif starts_at is None or starts_at <= utcnow():
             error = "Укажите будущую дату и время по Москве."
         else:
-            lock_manager(organization_id)
-            event = CouncilEvent(
-                organization_id=organization_id, title=title, description=description,
-                starts_at=starts_at.astimezone(timezone.utc),
-            )
-            db.session.add(event)
+            if event is None:
+                event = CouncilEvent(organization_id=organization_id)
+                db.session.add(event)
+            event.title = title
+            event.description = description
+            event.starts_at = starts_at.astimezone(timezone.utc)
             db.session.flush()
             event_id = event.id
             db.session.commit()
             return event_redirect(organization_id, event_id)
-        return event_page("event_form.html", values=request.form, error=error), 400
+        return event_page("event_form.html", event=event, values=request.form, error=error), 400
 
     @app.get(base + "/<int:event_id>")
     @organization_required
@@ -109,9 +131,21 @@ def init_events(app):
                 .where(CouncilEventRegistration.event_id == event_id)
                 .order_by(User.last_name, User.first_name, User.id)
             ).all()
+        local_start = event_start(event).astimezone(MOSCOW)
+        started = event_start(event) <= utcnow()
+        invitation = None
+        if g.membership.role in MANAGERS and event.registration_open and not started:
+            link = url_for("event_detail", organization_id=organization_id, event_id=event_id, _external=True)
+            invitation = (
+                f"📅 {event.title}\n"
+                f"{local_start:%d.%m.%Y в %H:%M} МСК\n\n"
+                "Планируете прийти? Откройте ссылку, войдите в SOVET и нажмите «Записаться». "
+                "Статус «Вы записаны» подтвердит участие.\n\n"
+                f"{link}"
+            )
         return event_page(
             "event_detail.html", event=event, registered=registered, participants=participants,
-            local_start=event_start(event).astimezone(MOSCOW), started=event_start(event) <= utcnow(),
+            local_start=local_start, started=started, invitation=invitation,
         )
 
     @app.post(base + "/<int:event_id>/registration")

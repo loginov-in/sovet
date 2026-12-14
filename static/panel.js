@@ -94,3 +94,21 @@
   narrow.addEventListener("change", render);
   render();
 })();
+
+document.querySelectorAll("[data-event-invitation]").forEach(section => {
+  const button = section.querySelector("[data-copy-invitation]");
+  const invitation = section.querySelector("textarea");
+  const status = section.querySelector("[data-copy-status]");
+  if (!navigator.clipboard) return;
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(invitation.value);
+      status.textContent = "Приглашение скопировано.";
+    } catch {
+      invitation.focus();
+      invitation.select();
+      status.textContent = "Текст выделен. Скопируйте его вручную.";
+    }
+  });
+});
