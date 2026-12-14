@@ -1,0 +1,52 @@
+{% extends "shell.html" %}
+{% block title %}{{ idea.title }} — SOVET{% endblock %}
+{% block crumb %}Банк инициатив{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="switch-link" href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">К банку инициатив</a>
+  <h1>{{ idea.title }}</h1>
+  <p>{{ idea_statuses[idea.status] }}</p>
+</div>
+<section class="panel-section">
+  <h2>Предложение</h2>
+  <p class="task-description">{{ idea.description }}</p>
+</section>
+<section class="panel-section form-panel">
+  <h2>Обсуждение</h2>
+  {% for comment, author in comments %}
+  <article>
+    <strong>{{ author.display_name if author else 'Участник ШУС' }}</strong>
+    <p class="task-description">{{ comment.body }}</p>
+  </article>
+  {% else %}
+  <p>Комментариев пока нет.</p>
+  {% endfor %}
+  <form method="post" action="{{ url_for('initiative_comment', organization_id=organization.id, idea_id=idea.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="body">Комментарий</label>
+    <textarea id="body" name="body" rows="3" maxlength="2000" required></textarea>
+    <button class="secondary">Добавить комментарий</button>
+  </form>
+</section>
+{% if idea.status != 'pending' or role in ('owner', 'admin') %}
+<section class="panel-section form-panel">
+  <h2>Решение ШУС</h2>
+  {% if idea.status == 'pending' %}
+  <form method="post" action="{{ url_for('initiative_decision', organization_id=organization.id, idea_id=idea.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="decision">Объяснение решения</label>
+    <textarea id="decision" name="decision" rows="3" maxlength="2000" required></textarea>
+    <div class="heading-row">
+      <button name="status" value="accepted">Принять и создать поручение</button>
+      <button class="secondary" name="status" value="rejected">Отклонить</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="task-description">{{ idea.decision }}</p>
+  {% if idea.task_id %}
+  <a class="primary-link" href="{{ url_for('task_detail', organization_id=organization.id, task_id=idea.task_id) }}">Открыть поручение</a>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

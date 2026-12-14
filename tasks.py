@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app import db
-from models import Board, Task, TaskAssignee, Membership, User, Organization
+from models import Board, PublicIdea, Task, TaskAssignee, Membership, User, Organization
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -137,8 +137,11 @@ def init_tasks(app):
             Membership, (Membership.user_id == TaskAssignee.user_id) & (Membership.organization_id == TaskAssignee.organization_id)).where(
             TaskAssignee.task_id == task.id, TaskAssignee.organization_id == organization_id)).all()
         can_move = g.membership.role in ("owner", "admin") or db.session.get(TaskAssignee, (task.id, current_user.id)) is not None
+        source_idea = db.session.scalar(select(PublicIdea.id).where(
+            PublicIdea.task_id == task.id, PublicIdea.organization_id == organization_id,
+        ))
         return render_template("task_detail.html", organization=g.organization, role=g.membership.role,
-                               section="tasks", task=task, people=people, can_move=can_move,
+                               section="tasks", task=task, people=people, can_move=can_move, source_idea=source_idea,
                                statuses=STATUSES, priorities=PRIORITIES)
 
     @app.route("/workspace/<int:organization_id>/tasks/<int:task_id>/edit", methods=["GET", "POST"])
