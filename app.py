@@ -65,6 +65,8 @@ def create_app(config=None):
     init_organizations(app)
     from permissions import init_permissions
     init_permissions(app)
+    from events import init_events
+    init_events(app)
     from council import init_council
     init_council(app)
     from tasks import init_tasks
