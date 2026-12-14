@@ -1,6 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}{{ event.title }} — SOVET{% endblock %}
 {% block crumb %}Мероприятия ШУС{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}">{% endblock %}
 {% block content %}
 <div class="page-heading">
   <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
@@ -22,11 +23,13 @@
   {% endif %}
 </section>
 {% if invitation %}
-<section class="panel-section form-panel" data-event-invitation>
-  <h2><label for="event-invitation">Приглашение для чата</label></h2>
-  <textarea id="event-invitation" rows="7" readonly>{{ invitation }}</textarea>
-  <button type="button" class="secondary" data-copy-invitation hidden>Скопировать приглашение</button>
-  <p role="status" data-copy-status></p>
+<section class="panel-section event-invitation" aria-labelledby="event-invitation-heading" data-event-invitation>
+  <div class="event-invitation-header">
+    <h2 id="event-invitation-heading">Приглашение для чата</h2>
+    <button type="button" class="secondary" data-copy-invitation hidden>Скопировать приглашение</button>
+  </div>
+  <pre class="event-invitation-preview" data-invitation-text>{{ invitation }}</pre>
+  <p class="event-invitation-status" role="status" data-copy-status></p>
 </section>
 {% endif %}
 {% if can_manage %}
