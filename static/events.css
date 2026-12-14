@@ -160,3 +160,39 @@
     grid-row: 1 / span 2;
   }
 }
+
+.event-invitation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+
+.event-invitation .event-invitation-header h2 {
+  margin: 0;
+}
+
+.event-invitation-preview {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-invitation-status {
+  min-height: 0;
+  margin: 0;
+  color: var(--muted);
+}
+
+.event-invitation-status:not(:empty) {
+  margin-top: 10px;
+}
