@@ -16,6 +16,13 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 IDEA_STATUSES = {"pending": "На рассмотрении", "accepted": "Принята", "rejected": "Отклонена"}
 
 
+def idea_date(idea):
+    created_at = idea.created_at
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    return created_at.astimezone(MOSCOW)
+
+
 def find_idea(organization_id, idea_id):
     idea = db.session.scalar(select(PublicIdea).where(
         PublicIdea.id == idea_id, PublicIdea.organization_id == organization_id,
@@ -92,11 +99,7 @@ def init_initiatives(app):
                 PublicIdeaComment.organization_id == organization_id,
                 PublicIdeaComment.idea_id.in_([idea.id for idea in ideas.items]),
             ).group_by(PublicIdeaComment.idea_id)).all())
-        dates = {
-            idea.id: (idea.created_at if idea.created_at.tzinfo else idea.created_at.replace(tzinfo=timezone.utc))
-            .astimezone(MOSCOW)
-            for idea in ideas.items
-        }
+        dates = {idea.id: idea_date(idea) for idea in ideas.items}
         public_link = url_for(
             "public_idea_form", slug=g.organization.slug, _external=True,
             _scheme="https" if current_app.config["PRODUCTION"] else None,
@@ -126,7 +129,7 @@ def init_initiatives(app):
             .where(PublicIdeaComment.idea_id == idea_id, PublicIdeaComment.organization_id == organization_id)
             .order_by(PublicIdeaComment.id)
         ).all()
-        return idea_page("initiative_detail.html", idea=idea, comments=comments)
+        return idea_page("initiative_detail.html", idea=idea, comments=comments, date=idea_date(idea))
 
     @app.post(base + "/<int:idea_id>/comment")
     @organization_required
