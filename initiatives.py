@@ -1,3 +1,6 @@
+from datetime import timezone
+from zoneinfo import ZoneInfo
+
 from flask import abort, current_app, g, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from sqlalchemy import func, select, update
@@ -9,6 +12,7 @@ from models import Organization, PublicIdea, PublicIdeaComment, Task, User
 from organizations import organization_required
 from permissions import lock_manager
 
+MOSCOW = ZoneInfo("Europe/Moscow")
 IDEA_STATUSES = {"pending": "На рассмотрении", "accepted": "Принята", "rejected": "Отклонена"}
 
 
@@ -75,15 +79,31 @@ def init_initiatives(app):
         task_counts = dict(db.session.execute(select(Task.status, func.count()).where(
             Task.organization_id == organization_id,
         ).group_by(Task.status)).all())
-        ideas = db.paginate(select(PublicIdea).where(
-            PublicIdea.organization_id == organization_id,
-        ).order_by(PublicIdea.id.desc()), per_page=30, max_per_page=30)
+        status = request.args.get("status", "all")
+        if status != "all" and status not in IDEA_STATUSES:
+            abort(404)
+        query = select(PublicIdea).where(PublicIdea.organization_id == organization_id)
+        if status != "all":
+            query = query.where(PublicIdea.status == status)
+        ideas = db.paginate(query.order_by(PublicIdea.id.desc()), per_page=30, max_per_page=30)
+        comment_counts = {}
+        if ideas.items:
+            comment_counts = dict(db.session.execute(select(PublicIdeaComment.idea_id, func.count()).where(
+                PublicIdeaComment.organization_id == organization_id,
+                PublicIdeaComment.idea_id.in_([idea.id for idea in ideas.items]),
+            ).group_by(PublicIdeaComment.idea_id)).all())
+        dates = {
+            idea.id: (idea.created_at if idea.created_at.tzinfo else idea.created_at.replace(tzinfo=timezone.utc))
+            .astimezone(MOSCOW)
+            for idea in ideas.items
+        }
         public_link = url_for(
             "public_idea_form", slug=g.organization.slug, _external=True,
             _scheme="https" if current_app.config["PRODUCTION"] else None,
         )
         return idea_page("initiatives.html", ideas=ideas, idea_counts=idea_counts,
-                         task_counts=task_counts, public_link=public_link)
+                         task_counts=task_counts, public_link=public_link, status=status,
+                         comment_counts=comment_counts, dates=dates)
 
     @app.post(base + "/intake")
     @organization_required
