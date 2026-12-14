@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Предложить идею — SOVET{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='initiatives.css') }}">{% endblock %}
+{% block content %}
+<p>{{ organization.name }}</p>
+{% if sent %}
+<h1>Идея отправлена</h1>
+<p>Школьный совет получил ваше предложение.</p>
+<a href="{{ url_for('public_idea_form', slug=organization.slug) }}">Предложить ещё одну идею</a>
+{% else %}
+<h1>Предложить идею ШУС</h1>
+<p>Расскажите, что можно улучшить в школе. Форма доступна без аккаунта. Пожалуйста, не указывайте личные данные.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="identity-form public-idea-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="title">Название идеи</label>
+  <input id="title" name="title" maxlength="200" value="{{ values.get('title', '') }}" required>
+  <label for="description">Что вы предлагаете?</label>
+  <textarea id="description" name="description" maxlength="3000" rows="6" required>{{ values.get('description', '') }}</textarea>
+  <button type="submit">Отправить идею</button>
+</form>
+{% endif %}
+{% endblock %}

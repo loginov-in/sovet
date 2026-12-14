@@ -42,6 +42,7 @@ class Organization(db.Model):
     name = db.Column(db.String(200), nullable=False)
     slug = db.Column(db.String(100), nullable=False, unique=True)
     kind = db.Column(db.String(20), nullable=False, default="school", server_default="school")
+    public_ideas_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     logo = db.relationship("OrganizationLogo", uselist=False, lazy="select")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -306,4 +307,41 @@ class CouncilEventRegistration(db.Model):
             name="fk_event_registration_member", ondelete="CASCADE",
         ),
         db.Index("ix_event_registration_member", "user_id", "organization_id"),
+    )
+
+
+class PublicIdea(db.Model):
+    __tablename__ = "public_ideas"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    decision = db.Column(db.Text, nullable=False, default="")
+    task_id = db.Column(db.Integer, unique=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint("id", "organization_id", name="uq_public_idea_tenant"),
+        db.ForeignKeyConstraint(
+            ["task_id", "organization_id"], ["tasks.id", "tasks.organization_id"], name="fk_public_idea_task_tenant",
+        ),
+        db.CheckConstraint("status IN ('pending', 'accepted', 'rejected')", name="ck_public_idea_status"),
+        db.Index("ix_public_ideas_org_status", "organization_id", "status"),
+    )
+
+
+class PublicIdeaComment(db.Model):
+    __tablename__ = "public_idea_comments"
+    id = db.Column(db.Integer, primary_key=True)
+    idea_id = db.Column(db.Integer, nullable=False, index=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    body = db.Column(db.Text, nullable=False)
+
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ["idea_id", "organization_id"], ["public_ideas.id", "public_ideas.organization_id"],
+            name="fk_public_idea_comment_tenant", ondelete="CASCADE",
+        ),
     )
