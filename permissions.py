@@ -4,12 +4,12 @@ from datetime import timedelta
 
 from flask import abort, g, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from account import allow_attempt
 from app import db
-from models import Invitation, Membership, Organization, User, utcnow
+from models import CouncilEventRegistration, Invitation, Membership, Organization, User, utcnow
 from organizations import organization_required
 
 
@@ -161,6 +161,10 @@ def init_permissions(app):
             abort(403)
         from audit import record
         record(organization_id, "member.remove", user_id)
+        db.session.execute(delete(CouncilEventRegistration).where(
+            CouncilEventRegistration.organization_id == organization_id,
+            CouncilEventRegistration.user_id == user_id,
+        ))
         db.session.delete(target)
         db.session.commit()
         return redirect(url_for("members", organization_id=organization_id))

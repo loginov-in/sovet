@@ -273,3 +273,37 @@ class CouncilAssignment(db.Model):
         db.ForeignKeyConstraint(["position_id", "organization_id"], ["council_positions.id", "council_positions.organization_id"], ondelete="CASCADE", name="fk_council_assignment_position"),
         db.ForeignKeyConstraint(["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"], ondelete="CASCADE", name="fk_council_assignment_member"),
     )
+
+
+class CouncilEvent(db.Model):
+    __tablename__ = "council_events"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    starts_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    registration_open = db.Column(db.Boolean, nullable=False, default=True)
+
+    __table_args__ = (
+        db.UniqueConstraint("id", "organization_id", name="uq_council_event_tenant"),
+        db.Index("ix_council_events_org_start", "organization_id", "starts_at"),
+    )
+
+
+class CouncilEventRegistration(db.Model):
+    __tablename__ = "council_event_registrations"
+    event_id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, nullable=False)
+
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ["event_id", "organization_id"], ["council_events.id", "council_events.organization_id"],
+            name="fk_event_registration_event", ondelete="CASCADE",
+        ),
+        db.ForeignKeyConstraint(
+            ["user_id", "organization_id"], ["memberships.user_id", "memberships.organization_id"],
+            name="fk_event_registration_member", ondelete="CASCADE",
+        ),
+        db.Index("ix_event_registration_member", "user_id", "organization_id"),
+    )

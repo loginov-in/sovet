@@ -1,0 +1,35 @@
+{% extends "shell.html" %}
+{% block title %}{{ event.title }} — SOVET{% endblock %}
+{% block crumb %}Мероприятия ШУС{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
+  <h1>{{ event.title }}</h1>
+</div>
+<section class="panel-section">
+  <p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
+  {% if event.description %}<p class="task-description">{{ event.description }}</p>{% endif %}
+  {% if registered %}<p>Вы записаны</p>{% endif %}
+  {% if started %}<p>Запись завершена</p>{% elif not event.registration_open %}<p>Запись закрыта</p>{% endif %}
+  {% if not started and (registered or event.registration_open) %}
+  <form method="post" action="{{ url_for('event_registration', organization_id=organization.id, event_id=event.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button name="action" value="{{ 'leave' if registered else 'join' }}">{{ 'Отменить запись' if registered else 'Записаться' }}</button>
+  </form>
+  {% endif %}
+</section>
+{% if can_manage %}
+<section class="panel-section">
+  <h2>Записались ({{ participants|length }})</h2>
+  {% if participants %}
+  <ul>{% for person in participants %}<li>{{ person.display_name }}</li>{% endfor %}</ul>
+  {% else %}<p>Пока никто не записался.</p>{% endif %}
+  {% if not started %}
+  <form method="post" action="{{ url_for('event_registration_status', organization_id=organization.id, event_id=event.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="secondary" name="status" value="{{ 'closed' if event.registration_open else 'open' }}">{{ 'Закрыть запись' if event.registration_open else 'Открыть запись' }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
