@@ -68,6 +68,7 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
     # Winter opens over the current workspace and restores focus on Escape.
+    page.emulate_media(reduced_motion="reduce")
     page.goto(base)
     page.locator("html").evaluate("(el) => el.classList.add('identity-winter')")
     page.locator(".winter-top-link").click()
