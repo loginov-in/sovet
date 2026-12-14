@@ -125,7 +125,14 @@ def test_invitation_links_directly_to_event_after_login(setup):
     detail = create_event(owner, f"/workspace/{org}/events").location
     page = owner.get(detail).text
     assert "Скопировать приглашение" in page
+    assert "Приглашение на мероприятие ШУС" in page
+    assert "Мероприятие: Встреча ШУС" in page
+    assert "Дата: 20.12.2099" in page
+    assert "Время: 14:30 МСК" in page
     assert f"http://localhost{detail}" in page
+    app.config["PRODUCTION"] = True
+    assert f"https://localhost{detail}" in owner.get(detail).text
+    app.config["PRODUCTION"] = False
 
     guest = app.test_client()
     login_path = guest.get(detail).location

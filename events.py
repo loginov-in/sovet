@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import abort, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -135,12 +135,19 @@ def init_events(app):
         started = event_start(event) <= utcnow()
         invitation = None
         if g.membership.role in MANAGERS and event.registration_open and not started:
-            link = url_for("event_detail", organization_id=organization_id, event_id=event_id, _external=True)
+            link = url_for(
+                "event_detail", organization_id=organization_id, event_id=event_id,
+                _external=True, _scheme="https" if current_app.config["PRODUCTION"] else None,
+            )
             invitation = (
-                f"📅 {event.title}\n"
-                f"{local_start:%d.%m.%Y в %H:%M} МСК\n\n"
-                "Планируете прийти? Откройте ссылку, войдите в SOVET и нажмите «Записаться». "
-                "Статус «Вы записаны» подтвердит участие.\n\n"
+                "Приглашение на мероприятие ШУС\n\n"
+                "Приглашаем вас принять участие.\n\n"
+                f"Мероприятие: {event.title}\n"
+                f"Дата: {local_start:%d.%m.%Y}\n"
+                f"Время: {local_start:%H:%M} МСК\n\n"
+                "Как подтвердить участие\n\n"
+                "Откройте ссылку ниже и нажмите «Записаться». "
+                "При необходимости войдите в SOVET.\n\n"
                 f"{link}"
             )
         return event_page(
