@@ -115,3 +115,25 @@ def test_edit_event_keeps_registrations_and_status(setup, monkeypatch):
     monkeypatch.setattr("events.utcnow", lambda: datetime(2100, 1, 1, tzinfo=timezone.utc))
     assert owner.get(edit_url).status_code == 409
     assert post(owner, edit_url, title="Перенос", starts_at="2100-12-21T15:15").status_code == 409
+
+
+def test_invitation_links_directly_to_event_after_login(setup):
+    from test_inbox import token
+
+    app, (org, _, _) = setup
+    owner = login(app, "owner")
+    detail = create_event(owner, f"/workspace/{org}/events").location
+    page = owner.get(detail).text
+    assert "Скопировать приглашение" in page
+    assert f"http://localhost{detail}" in page
+
+    guest = app.test_client()
+    login_path = guest.get(detail).location
+    response = guest.post(login_path, data={
+        "csrf_token": token(guest, login_path), "login": "member@example.com", "password": "test-password-1234",
+    })
+    assert response.location == detail
+    assert "Приглашение для чата" not in guest.get(detail).text
+    assert post(guest, detail + "/registration", action="join").status_code == 303
+    assert post(owner, detail + "/status", status="closed").status_code == 303
+    assert "Приглашение для чата" not in owner.get(detail).text

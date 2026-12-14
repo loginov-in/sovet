@@ -80,14 +80,16 @@ def finish_primary(user):
     uid, version = user.id, user.session_version
     needs_mfa = active(uid)
     db.session.commit()
+    destination = session.pop("event_after_login", None) or url_for("workspace")
     session.clear()
     if needs_mfa:
         session["mfa_pending"] = {"uid": uid, "version": version, "expires": int(time.time())+300}
+        session["mfa_pending"]["destination"] = destination
         return url_for("mfa_login")
     login_user(user)
     session.permanent = True
     session["session_version"] = version
-    return url_for("workspace")
+    return destination
 
 
 def settings_redirect(org):
@@ -130,7 +132,7 @@ def init_mfa(app):
                 login_user(user)
                 session.permanent = True
                 session["session_version"] = version
-                return redirect(url_for("workspace"))
+                return redirect(pending.get("destination") or url_for("workspace"))
             error = "Неверный или уже использованный код."
         return render_template("mfa_login.html", error=error)
 

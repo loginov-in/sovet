@@ -21,6 +21,14 @@
   </form>
   {% endif %}
 </section>
+{% if invitation %}
+<section class="panel-section form-panel" data-event-invitation>
+  <h2><label for="event-invitation">Приглашение для чата</label></h2>
+  <textarea id="event-invitation" rows="7" readonly>{{ invitation }}</textarea>
+  <button type="button" class="secondary" data-copy-invitation hidden>Скопировать приглашение</button>
+  <p role="status" data-copy-status></p>
+</section>
+{% endif %}
 {% if can_manage %}
 <section class="panel-section">
   <h2>Записались ({{ participants|length }})</h2>
