@@ -83,3 +83,35 @@ def test_removing_member_clears_their_registration(setup):
     assert post(owner, f"/workspace/{org}/members/{users[1]}/remove").status_code == 302
     assert "Записались (0)" in owner.get(detail).text
     assert member.get(detail).status_code == 404
+
+
+def test_edit_event_keeps_registrations_and_status(setup, monkeypatch):
+    app, (org, other, _) = setup
+    owner, member, outside = [login(app, name) for name in ("owner", "member", "outside")]
+    detail = create_event(owner, f"/workspace/{org}/events").location
+    edit_url = detail + "/edit"
+    assert post(member, detail + "/registration", action="join").status_code == 303
+    assert post(owner, detail + "/status", status="closed").status_code == 303
+
+    assert edit_url in owner.get(detail).text
+    assert edit_url not in member.get(detail).text
+    assert 'value="2099-12-20T14:30"' in owner.get(edit_url).text
+    assert member.get(edit_url).status_code == 403
+    assert post(member, edit_url).status_code == 403
+    assert outside.get(edit_url.replace(f"/workspace/{org}/", f"/workspace/{other}/")).status_code == 404
+
+    invalid = post(owner, edit_url, title="Перенос", starts_at="bad")
+    assert invalid.status_code == 400
+    assert "Встреча ШУС" in member.get(detail).text
+
+    updated = post(owner, edit_url, title="Перенос", description="Библиотека", starts_at="2099-12-21T15:15")
+    assert updated.status_code == 303
+    assert updated.location == detail
+    page = member.get(detail).text
+    for value in ("Перенос", "Библиотека", "21.12.2099, 15:15 МСК", "Вы записаны", "Запись закрыта"):
+        assert value in page
+    assert "Записались (1)" in owner.get(detail).text
+
+    monkeypatch.setattr("events.utcnow", lambda: datetime(2100, 1, 1, tzinfo=timezone.utc))
+    assert owner.get(edit_url).status_code == 409
+    assert post(owner, edit_url, title="Перенос", starts_at="2100-12-21T15:15").status_code == 409

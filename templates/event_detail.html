@@ -5,6 +5,9 @@
 <div class="page-heading">
   <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
   <h1>{{ event.title }}</h1>
+  {% if can_manage and not started %}
+  <a class="primary-link" href="{{ url_for('event_edit', organization_id=organization.id, event_id=event.id) }}">Редактировать</a>
+  {% endif %}
 </div>
 <section class="panel-section">
   <p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
