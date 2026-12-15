@@ -32,3 +32,9 @@
 @media(prefers-reduced-motion:no-preference){.dashboard-task,.dashboard-board,.dashboard-secondary{transition:background-color var(--motion-normal,220ms) ease}}
 
 .dashboard-actions a{gap:6px}
+
+@media (min-width: 1440px) {
+  .content:has(> .dashboard) {
+    max-width: 1680px;
+  }
+}
