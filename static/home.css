@@ -38,3 +38,55 @@
     max-width: 1680px;
   }
 }
+
+@media (min-width: 1051px) {
+  .panel-body:has(.content > .dashboard) {
+    --home-sidebar-width: 280px;
+  }
+
+  .panel-body:has(.content > .dashboard) .sidebar {
+    width: var(--home-sidebar-width);
+    font-size: 16px;
+  }
+
+  .panel-body:has(.content > .dashboard) .main-frame {
+    margin-left: calc(var(--home-sidebar-width) + 24px);
+  }
+
+  .panel-body:has(.content > .dashboard) .nav-link {
+    min-height: 46px;
+  }
+
+  .panel-body:has(.content > .dashboard) :is(.nav-label, .sidebar .truncate small) {
+    font-size: 13px;
+  }
+
+  .panel-body:has(.content > .dashboard) .topbar {
+    min-height: 66px;
+  }
+
+  .panel-body:has(.content > .dashboard) .desktop-crumb {
+    font-size: 15px;
+  }
+
+  .dashboard {
+    font-size: 17px;
+  }
+
+  .dashboard .dashboard-heading h1 {
+    font-size: clamp(34px, 2.4vw, 42px);
+  }
+
+  .dashboard .dashboard-actions a {
+    min-height: 48px;
+  }
+
+  .dashboard .section-heading h2 {
+    font-size: 20px;
+  }
+
+  .dashboard :is(.section-heading a, .dashboard-hint, .dashboard-date,
+    .dashboard-task .status-tag, .empty-state p, .quick-link small, .seasonal-home small) {
+    font-size: 14px;
+  }
+}
