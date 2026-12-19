@@ -18,6 +18,10 @@ from permissions import lock_manager
 
 MOSCOW = ZoneInfo("Europe/Moscow")
 MANAGERS = ("owner", "admin")
+MONTHS = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
 
 
 def utc_datetime(value):
@@ -62,6 +66,27 @@ def guest_rows(event):
 
 def local_deadline(event):
     return utc_datetime(event.registration_until).astimezone(MOSCOW) if event.registration_until else None
+
+
+def invitation_copy(event, start, deadline, link, accepting):
+    date = f"{start.day} {MONTHS[start.month - 1]} {start.year}"
+    opening = f"Привет! {date} в {start:%H:%M} МСК состоится «{event.title}»."
+    if not accepting:
+        next_step = "Запись закрыта. Подробности встречи по ссылке."
+    else:
+        if deadline is None:
+            cutoff = "Запись открыта до начала мероприятия."
+        elif deadline.date() == start.date():
+            cutoff = f"Запись до {deadline:%H:%M} МСК в день мероприятия."
+        else:
+            cutoff = f"Запись до {deadline.day} {MONTHS[deadline.month - 1]} {deadline.year}, {deadline:%H:%M} МСК."
+        if event.guest_link:
+            how = ("Откройте ссылку и запишитесь. Если нет аккаунта SOVET, оставьте заявку. "
+                   "Ответ организатора появится на той же странице в этом браузере.")
+        else:
+            how = "Откройте ссылку, войдите в SOVET и нажмите «Записаться»."
+        next_step = f"{cutoff} {how}"
+    return f"{opening}\n\n{next_step}\n\n{link}"
 
 
 def scoped_event(organization_id, event_id, *, lock=False):
@@ -185,26 +210,12 @@ def init_events(app):
         if can_manage and (accepting or event.guest_link):
             if event.guest_link:
                 destination, parameters = "event_guest_detail", {"link": event.guest_link}
-                instructions = "Если у вас нет аккаунта SOVET, оставьте заявку. Её проверит организатор."
             else:
                 destination, parameters = "event_detail", {"organization_id": organization_id, "event_id": event_id}
-                instructions = "Откройте ссылку ниже и нажмите «Записаться». При необходимости войдите в SOVET."
             link = url_for(
                 destination, **parameters, _external=True, _scheme="https" if current_app.config["PRODUCTION"] else None,
             )
-            deadline = local_deadline(event)
-            deadline_line = f"Запись до: {deadline:%d.%m.%Y, %H:%M} МСК\n" if deadline else ""
-            invitation = (
-                "Приглашение на мероприятие ШУС\n\n"
-                "Приглашаем вас принять участие.\n\n"
-                f"Мероприятие: {event.title}\n"
-                f"Дата: {local_start:%d.%m.%Y}\n"
-                f"Время: {local_start:%H:%M} МСК\n"
-                f"{deadline_line}\n"
-                "Как подтвердить участие\n\n"
-                f"{instructions}\n\n"
-                f"{link}"
-            )
+            invitation = invitation_copy(event, local_start, local_deadline(event), link, accepting)
         return event_page(
             "event_detail.html", event=event, registered=registered, participants=participants,
             local_start=local_start, started=started, invitation=invitation, accepting=accepting,

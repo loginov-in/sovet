@@ -125,10 +125,9 @@ def test_invitation_links_directly_to_event_after_login(setup):
     detail = create_event(owner, f"/workspace/{org}/events").location
     page = owner.get(detail).text
     assert "Скопировать приглашение" in page
-    assert "Приглашение на мероприятие ШУС" in page
-    assert "Мероприятие: Встреча ШУС" in page
-    assert "Дата: 20.12.2099" in page
-    assert "Время: 14:30 МСК" in page
+    assert "Привет! 20 декабря 2099 в 14:30 МСК состоится «Встреча ШУС»." in page
+    assert "Запись открыта до начала мероприятия." in page
+    assert "войдите в SOVET и нажмите «Записаться»" in page
     assert f"http://localhost{detail}" in page
     app.config["PRODUCTION"] = True
     assert f"https://localhost{detail}" in owner.get(detail).text
@@ -261,3 +260,30 @@ def test_postgres_simultaneous_guest_submissions(setup):
         assert list(pool.map(send, requests)) == [303] * len(requests)
     with app.app_context():
         assert len(db.session.scalars(select(CouncilEventGuest)).all()) == len(sessions)
+
+
+def test_guest_copy_shows_matching_deadline_and_does_not_invite_after_it(setup, monkeypatch):
+    app, (org, _, _) = setup
+    owner = login(app, "owner")
+    detail = create_event(
+        owner, f"/workspace/{org}/events", guest_enabled="1", registration_until="2099-12-19T13:00",
+    ).location
+    path = guest_path(owner, detail)
+    from html import unescape
+    import re
+
+    def invitation():
+        raw = owner.get(detail).text
+        return unescape(re.search(r"<pre[^>]+data-invitation-text[^>]*>(.*?)</pre>", raw, re.S).group(1))
+    text = invitation()
+    assert "Запись до 19 декабря 2099, 13:00 МСК." in text
+    assert "Если нет аккаунта SOVET, оставьте заявку." in text
+    assert "Ответ организатора появится на той же странице в этом браузере." in text
+    assert text.count(path) == 1
+    assert text.endswith(path)
+
+    monkeypatch.setattr("events.utcnow", lambda: datetime(2099, 12, 19, 10, 0, tzinfo=timezone.utc))
+    closed = invitation()
+    assert "Запись закрыта." in closed
+    assert "оставьте заявку" not in closed
+    assert closed.endswith(path)
