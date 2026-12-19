@@ -95,8 +95,13 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 390, "height": 844})
     link = re.search(r"http://127\.0\.0\.1:8000/events/guest/[A-Za-z0-9_-]+", invite).group(0)
     guest = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    guest.emulate_media(color_scheme="dark")
     guest.goto(link)
-    assert guest.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    assert guest.get_by_role("heading", name="Волонтёрская встреча").is_visible()
+    for width in (320, 390):
+        guest.set_viewport_size({"width": width, "height": 844})
+        assert guest.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    guest.emulate_media(color_scheme="light")
     guest.get_by_label("Имя и фамилия").fill("Анна Примерова")
     guest.get_by_role("button", name="Подать заявку").click()
     assert "ждёт подтверждения" in guest.locator("[role=status]").inner_text()
@@ -112,7 +117,8 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Подтвердить", exact=True).click()
     assert page.get_by_role("tab", name="Записались (1)").get_attribute("aria-selected") == "true"
     guest.reload()
-    assert "Ты записан" in guest.locator("[role=status]").inner_text()
+    expect(guest.get_by_role("status")).to_contain_text("Ты записан")
+    assert guest.locator(".guest-event-state--confirmed").is_visible()
     with page.expect_download() as downloaded:
         page.get_by_role("link", name="Скачать Excel").click()
     with ZipFile(downloaded.value.path()) as workbook:

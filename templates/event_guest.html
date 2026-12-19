@@ -1,30 +1,54 @@
 {% extends "base.html" %}
 {% block title %}{{ event.title }} — SOVET{% endblock %}
+{% block auth_class %}guest-event-layout{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='event_guest.css') }}">{% endblock %}
 {% block content %}
-<p>Мероприятие ШУС</p>
-<h1>{{ event.title }}</h1>
-<p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
-{% if event.description %}<p>{{ event.description }}</p>{% endif %}
-{% if deadline %}
-<p>Запись до <time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
-{% endif %}
-{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
-{% if status == 'confirmed' %}
-<p role="status">Ты записан.</p>
-{% elif status == 'pending' %}
-<p role="status">Заявка ждёт подтверждения. Открой эту ссылку позже в том же браузере, чтобы узнать решение.</p>
-{% elif status == 'declined' %}
-<p role="status">Заявку не подтвердили. Если есть вопрос, обратись к организатору.</p>
-{% elif accepting %}
-<form method="post" class="identity-form">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label for="guest-name">Имя и фамилия</label>
-  <input id="guest-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="guest-notice">
-  <p id="guest-notice">Имя увидит организатор. Запись подтвердит он.</p>
-  <button type="submit">Подать заявку</button>
-</form>
-<p><a href="{{ url_for('event_detail', organization_id=event.organization_id, event_id=event.id) }}">У меня есть аккаунт SOVET</a></p>
-{% else %}
-<p role="status">Запись закрыта.</p>
-{% endif %}
+<article class="guest-event-card" aria-labelledby="guest-event-title">
+  <header class="guest-event-heading">
+    <p class="guest-event-eyebrow">Мероприятие ШУС</p>
+    <h1 id="guest-event-title">{{ event.title }}</h1>
+  </header>
+
+  {% if status == 'confirmed' %}
+  <div class="guest-event-state guest-event-state--confirmed" role="status">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+    <strong>Ты записан.</strong>
+  </div>
+  {% elif status == 'pending' %}
+  <div class="guest-event-state" role="status">
+    <strong>Заявка ждёт подтверждения.</strong>
+    <p>Открой эту ссылку позже в том же браузере, чтобы узнать решение.</p>
+  </div>
+  {% elif status == 'declined' %}
+  <div class="guest-event-state" role="status">
+    <strong>Заявку не подтвердили.</strong>
+    <p>Если есть вопрос, обратись к организатору.</p>
+  </div>
+  {% elif not accepting %}
+  <div class="guest-event-state" role="status"><strong>Запись закрыта.</strong></div>
+  {% endif %}
+
+  <dl class="guest-event-facts">
+    <div><dt>Начало</dt><dd><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></dd></div>
+    {% if deadline %}
+    <div><dt>Запись до</dt><dd><time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time></dd></div>
+    {% endif %}
+  </dl>
+  {% if event.description %}<p class="guest-event-description">{{ event.description }}</p>{% endif %}
+
+  {% if error %}<p role="alert" class="guest-event-error">{{ error }}</p>{% endif %}
+  {% if not status and accepting %}
+  <section class="guest-event-intake" aria-labelledby="guest-intake-title">
+    <h2 id="guest-intake-title">Заявка без аккаунта</h2>
+    <form method="post" class="guest-event-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="guest-name">Имя и фамилия</label>
+      <input id="guest-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="guest-notice">
+      <p id="guest-notice">Имя увидит организатор. Запись подтвердит он.</p>
+      <button type="submit">Подать заявку</button>
+    </form>
+    <a class="guest-event-login" href="{{ url_for('event_detail', organization_id=event.organization_id, event_id=event.id) }}">У меня есть аккаунт SOVET</a>
+  </section>
+  {% endif %}
+</article>
 {% endblock %}
