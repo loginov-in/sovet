@@ -80,7 +80,8 @@ def finish_primary(user):
     uid, version = user.id, user.session_version
     needs_mfa = active(uid)
     db.session.commit()
-    destination = session.pop("event_after_login", None) or url_for("workspace")
+    destination = (session.pop("mobile_after_login", None)
+                   or session.pop("event_after_login", None) or url_for("workspace"))
     session.clear()
     if needs_mfa:
         session["mfa_pending"] = {"uid": uid, "version": version, "expires": int(time.time())+300}

@@ -35,6 +35,7 @@ def create_app(config=None):
         TRUSTED_PROXY_HOPS=int(os.getenv('TRUSTED_PROXY_HOPS', '0')),
         TRUSTED_HOSTS=[h.strip() for h in os.getenv('TRUSTED_HOSTS', '').split(',') if h.strip()] or None,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        MOBILE_AUTH_REDIRECT_URI=os.getenv("MOBILE_AUTH_REDIRECT_URI", ""),
     )
     if config:
         app.config.update(config)
@@ -87,6 +88,10 @@ def create_app(config=None):
     init_setup(app)
     from audit import init_audit
     init_audit(app)
+    from mobile_auth import init_mobile_auth
+    from mobile_api import init_mobile_api
+    init_mobile_auth(app)
+    init_mobile_api(app)
 
     @app.get("/")
     def index():
