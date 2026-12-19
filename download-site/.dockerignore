@@ -1,0 +1,4 @@
+.git
+.openai
+dist/downloads/*demo*
+__pycache__

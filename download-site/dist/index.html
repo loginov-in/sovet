@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6ff">
+  <meta name="description" content="SOVET для Android: события, записи и поручения ученического совета школы 1409.">
+  <title>SOVET для Android • Школа 1409</title>
+  <link rel="icon" href="/assets/sovet.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/release.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<header class="top frame">
+  <a class="wordmark" href="/" aria-label="SOVET">sovet<span>.</span></a>
+  <nav aria-label="Ссылки"><a class="web-link" href="https://sovet.my1409.ru/login">Веб-версия <svg aria-hidden="true"><use href="#external"/></svg></a></nav>
+</header>
+
+<main id="main">
+  <section class="hero frame" aria-labelledby="headline">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="live-dot"></span> SOVET ДЛЯ ANDROID <span class="eyebrow-line"></span> 1409</p>
+      <h1 id="headline">Дела совета<br><span>под рукой.</span></h1>
+      <p class="intro">Узнай, куда идти, запишись на встречу и проверь свои поручения. Всё в приложении ученического совета.</p>
+      <div class="actions">
+        <a class="button primary" id="download" download hidden>
+          <svg aria-hidden="true"><use href="#download-icon"/></svg><span id="download-label">Скачать для Android</span>
+        </a>
+        <button class="button dormant" id="not-available" disabled>
+          <svg aria-hidden="true"><use href="#download-icon"/></svg> Скачать для Android
+        </button>
+        <a class="button outline" href="#install">Как установить <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+      <p class="release-note" id="release-note" aria-live="polite">Публичный релиз пока недоступен.</p>
+      <noscript><p class="release-note">Для проверки доступной версии включи JavaScript.</p></noscript>
+    </div>
+
+    <figure class="product">
+      <svg class="orbit" viewBox="0 0 640 560" aria-hidden="true"><ellipse cx="327" cy="292" rx="287" ry="136" transform="rotate(-32 327 292)"/><ellipse cx="327" cy="292" rx="234" ry="103" transform="rotate(-32 327 292)"/></svg>
+      <span class="product-kicker">ШКОЛЬНЫЙ СОВЕТ</span>
+      <img class="screen screen-back" src="/assets/events.webp" width="852" height="1846" alt="" aria-hidden="true">
+      <img class="screen screen-front" src="/assets/today.webp" width="852" height="1847" alt="Макет экрана «Сегодня»: ближайшее событие, список поручений и верхняя навигация" fetchpriority="high">
+      <figcaption class="product-caption"><span></span> ПРЕВЬЮ ИНТЕРФЕЙСА</figcaption>
+    </figure>
+  </section>
+
+  <section class="highlights frame" aria-label="Что есть в приложении">
+    <article><span class="tile-icon"><svg aria-hidden="true"><use href="#calendar"/></svg></span><div><h2>Ближайшие события</h2><p>Время и место встречи видны сразу.</p></div></article>
+    <article><span class="tile-icon"><svg aria-hidden="true"><use href="#check"/></svg></span><div><h2>Мои записи</h2><p>Понятно, на что ты уже записан.</p></div></article>
+    <article><span class="tile-icon"><svg aria-hidden="true"><use href="#tasks"/></svg></span><div><h2>Свои поручения</h2><p>Что нужно сделать и к какому сроку.</p></div></article>
+  </section>
+
+  <section class="install frame" id="install" aria-labelledby="install-title">
+    <div>
+      <p class="eyebrow"><span class="live-dot"></span> УСТАНОВКА</p>
+      <h2 id="install-title">Три шага до SOVET</h2>
+      <ol class="steps">
+        <li><span class="step-index" aria-hidden="true">01</span><div><h3>Открой эту страницу на Android</h3><p id="step-download">Нажми «Скачать для Android», когда релиз станет доступен.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">02</span><div><h3>Открой скачанный APK</h3><p>Если Android попросит разрешение, выдай его только браузеру, из которого скачал файл. После установки разрешение можно отключить.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">03</span><div><h3>Открой приложение</h3><p id="step-account">В рабочей версии используй свой аккаунт SOVET.</p></div></li>
+      </ol>
+    </div>
+    <aside class="notice" aria-label="Проверка загрузки">
+      <div class="notice-icon"><svg aria-hidden="true"><use href="#shield"/></svg></div>
+      <h3>Скачивай с этой страницы</h3>
+      <p>Так ты не перепутаешь SOVET с файлом, который переслали в чат. Веб-версия и аккаунты остаются на <a href="https://sovet.my1409.ru/login">sovet.my1409.ru</a>.</p>
+      <details id="checksum-box" hidden><summary>Контрольная сумма файла</summary><code id="checksum"></code></details>
+    </aside>
+  </section>
+</main>
+
+<footer class="frame footer"><a class="wordmark" href="/" aria-label="SOVET">sovet<span>.</span></a><p>Ученический совет школы №1409</p><a class="web-link" href="https://sovet.my1409.ru/login">Открыть веб-версию <svg aria-hidden="true"><use href="#external"/></svg></a></footer>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14m-5-5 5 5 5-5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="tasks" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V3h6v1m-6 7h6m-6 5h6"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 22c4-2 7-5 7-10V5l-7-3-7 3v7c0 5 3 8 7 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+</svg>
+</body>
+</html>
