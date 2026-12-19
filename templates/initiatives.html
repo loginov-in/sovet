@@ -10,14 +10,18 @@
 {% set manager = role in ('owner', 'admin') %}
 {% set total = idea_counts.values()|sum %}
 {% set dashboard_url = url_for('initiative_dashboard', organization_id=organization.id) %}
+<div class="initiative-workspace">
 <div class="page-heading initiative-heading">
-  <div class="initiative-title">
-    <h1>Банк инициатив</h1>
-    <span class="initiative-intake-label{% if intake_open %} is-open{% endif %}">{{ 'Приём открыт' if intake_open else 'Приём закрыт' }}</span>
+  <div>
+    <div class="initiative-title">
+      <h1>Банк инициатив</h1>
+      <span class="initiative-intake-label{% if intake_open %} is-open{% endif %}">{{ 'Приём открыт' if intake_open else 'Приём закрыт' }}</span>
+    </div>
+    <p class="initiative-subtitle">Идеи учеников и решения совета.</p>
   </div>
   {% if intake_open %}
   <div class="initiative-actions" data-idea-share>
-    <button class="primary-link" type="button" data-copy-idea-link hidden>Скопировать ссылку</button>
+    <button class="primary-link" type="button" data-copy-idea-link hidden>Скопировать ссылку на форму</button>
     <details class="initiative-menu">
       <summary aria-label="Действия с публичной формой"><span aria-hidden="true">⋯</span></summary>
       <div class="initiative-menu-popover">
@@ -40,14 +44,14 @@
   {% endif %}
 </div>
 <div class="initiative-layout">
-  <section class="panel-section initiative-proposals">
-    <h2>Предложения</h2>
+  <section class="panel-section initiative-proposals" aria-label="Предложения">
     <nav class="initiative-filters" aria-label="Статус инициатив">
       {% for key, label in [('all', 'Все'), ('pending', 'На рассмотрении'), ('accepted', 'Принятые'), ('rejected', 'Отклонённые')] %}
       <a href="{{ dashboard_url if key == 'all' else url_for('initiative_dashboard', organization_id=organization.id, status=key) }}"
          {% if key == status %}aria-current="page"{% endif %}>{{ label }} <span>{{ total if key == 'all' else idea_counts.get(key, 0) }}</span></a>
       {% endfor %}
     </nav>
+    {% if ideas.items %}
     <ul class="initiative-list">
       {% for idea in ideas.items %}
       <li><a class="initiative-row" href="{{ url_for('initiative_detail', organization_id=organization.id, idea_id=idea.id) }}">
@@ -63,8 +67,17 @@
       </a></li>
       {% endfor %}
     </ul>
-    {% if not ideas.items %}
-    <p class="initiative-empty">{{ 'Пока нет предложений.' if status == 'all' else 'Нет предложений с этим статусом.' }}</p>
+    {% else %}
+    <div class="initiative-empty">
+      <h2>{{ 'Предложений пока нет' if status == 'all' else 'Нет предложений с этим статусом' }}</h2>
+      {% if status != 'all' %}
+      <a class="switch-link" href="{{ dashboard_url }}">Показать все предложения</a>
+      {% elif intake_open %}
+      <p>Поделитесь ссылкой на форму, чтобы ученики могли предложить идеи.</p>
+      {% else %}
+      <p>Новые идеи появятся здесь, когда откроется приём.</p>
+      {% endif %}
+    </div>
     {% endif %}
     {% if ideas.has_prev or ideas.has_next %}
     <nav class="initiative-pagination" aria-label="Страницы предложений">
@@ -73,20 +86,14 @@
     </nav>
     {% endif %}
   </section>
-  <section class="panel-section initiative-summary">
-    <h2>Сводка ШУС</h2>
-    <h3>Инициативы</h3>
-    <dl>
-      <div><dt>Всего идей</dt><dd>{{ total }}</dd></div>
-      <div><dt>На рассмотрении</dt><dd>{{ idea_counts.get('pending', 0) }}</dd></div>
-      <div><dt>Принято идей</dt><dd>{{ idea_counts.get('accepted', 0) }}</dd></div>
-    </dl>
-    <h3>Все поручения ШУС</h3>
+  <section class="initiative-summary" aria-labelledby="initiative-task-summary">
+    <h2 id="initiative-task-summary">Поручения ШУС</h2>
     <dl>
       <div><dt>Всего поручений</dt><dd>{{ task_counts.values()|sum }}</dd></div>
       <div><dt>В работе</dt><dd>{{ task_counts.get('doing', 0) }}</dd></div>
       <div><dt>Выполнено</dt><dd>{{ task_counts.get('done', 0) }}</dd></div>
     </dl>
   </section>
+</div>
 </div>
 {% endblock %}

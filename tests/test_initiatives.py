@@ -18,7 +18,10 @@ def test_public_idea_to_private_dashboard_and_task(setup):
     assert outsider.get(dashboard).status_code == 404
     assert post(member, dashboard + "/intake", state="open").status_code == 403
     assert post(owner, dashboard + "/intake", state="open").status_code == 303
-    assert public in owner.get(dashboard).text
+    open_page = owner.get(dashboard).text
+    assert public in open_page
+    assert "Скопировать ссылку на форму" in open_page
+    assert "Предложений пока нет" in open_page
     assert visitor.post(public, data=fields).status_code == 400
     assert visitor.post(public, data={"csrf_token": token(visitor, public), "title": " "}).status_code == 400
     response = visitor.post(public, data={"csrf_token": token(visitor, public), **fields}, follow_redirects=True)
@@ -49,11 +52,13 @@ def test_public_idea_to_private_dashboard_and_task(setup):
     assert "Вынести решение" not in owner.get(detail).text
     assert detail in member.get(task).text
     assert "<dt>Всего поручений</dt><dd>1</dd>" in member.get(dashboard).text
-    assert "<dt>Принято идей</dt><dd>1</dd>" in member.get(dashboard).text
     accepted = member.get(dashboard + "?status=accepted").text
+    assert 'aria-current="page">Принятые <span>1</span>' in accepted
     assert fields["title"] in accepted
     assert 'aria-label="Комментариев: 1"' in accepted
-    assert fields["title"] not in member.get(dashboard + "?status=pending").text
+    pending = member.get(dashboard + "?status=pending").text
+    assert fields["title"] not in pending
+    assert "Показать все предложения" in pending
     assert member.get(dashboard + "?status=unknown").status_code == 404
     assert "<dt>Всего поручений</dt><dd>0</dd>" in outsider.get(f"/workspace/{other}/initiatives").text
 
