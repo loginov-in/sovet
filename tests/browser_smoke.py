@@ -1,6 +1,8 @@
 from playwright.sync_api import sync_playwright
+import re
 import time
 import urllib.request
+from zipfile import ZipFile
 
 for attempt in range(30):
     try:
@@ -66,6 +68,32 @@ with sync_playwright() as p:
     page.goto(base + "/members?tab=invites")
     assert page.locator(".team-tabs a[aria-current=page]").inner_text().startswith("Приглашения")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    # Guests with no SOVET session can apply from the chat link.
+    page.goto(base + "/events/new")
+    page.get_by_label("Название", exact=True).fill("Волонтёрская встреча")
+    page.get_by_label("Описание", exact=True).fill("Актовый зал")
+    page.get_by_label("Начало по Москве").fill("2099-12-20T14:30")
+    page.get_by_label("Запись до (по Москве)").fill("2099-12-20T13:00")
+    page.get_by_label("Принимать заявки без аккаунта").check()
+    page.get_by_role("button", name="Создать и открыть запись").click()
+    invite = page.locator("[data-invitation-text]").inner_text()
+    link = re.search(r"http://127\.0\.0\.1:8000/events/guest/[A-Za-z0-9_-]+", invite).group(0)
+    guest = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    guest.goto(link)
+    assert guest.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    guest.get_by_label("Имя и фамилия").fill("Анна Примерова")
+    guest.get_by_role("button", name="Подать заявку").click()
+    assert "ждёт подтверждения" in guest.locator("[role=status]").inner_text()
+    page.reload()
+    page.get_by_role("button", name="Подтвердить", exact=True).click()
+    guest.reload()
+    assert "Ты записан" in guest.locator("[role=status]").inner_text()
+    with page.expect_download() as downloaded:
+        page.get_by_role("link", name="Скачать Excel").click()
+    with ZipFile(downloaded.value.path()) as workbook:
+        assert "Анна Примерова" in workbook.read("xl/sharedStrings.xml").decode()
+    guest.close()
 
     # Winter opens over the current workspace and restores focus on Escape.
     page.emulate_media(reduced_motion="reduce")

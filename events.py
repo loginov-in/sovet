@@ -1,14 +1,18 @@
 import re
+import secrets
+from io import BytesIO
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import abort, current_app, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, make_response, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from account import allow_attempt
 from app import db
-from models import CouncilEvent, CouncilEventRegistration, Membership, User, utcnow
+from models import CouncilEvent, CouncilEventGuest, CouncilEventRegistration, Membership, User, utcnow
+from xlsxwriter import Workbook
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -16,9 +20,48 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 MANAGERS = ("owner", "admin")
 
 
-def event_start(event):
+def utc_datetime(value):
     # SQLite returns naive values for timezone-aware columns.
-    return event.starts_at.replace(tzinfo=timezone.utc) if event.starts_at.tzinfo is None else event.starts_at
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def event_start(event):
+    return utc_datetime(event.starts_at)
+
+
+def registration_available(event, now):
+    return (
+        event.registration_open and now < event_start(event)
+        and (event.registration_until is None or now < utc_datetime(event.registration_until))
+    )
+
+
+def parse_local(raw):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}", raw):
+        try:
+            return datetime.fromisoformat(raw).replace(tzinfo=MOSCOW).astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            pass
+    return None
+
+
+def members_registered(event):
+    return db.session.scalars(
+        select(User).join(CouncilEventRegistration, CouncilEventRegistration.user_id == User.id)
+        .where(CouncilEventRegistration.event_id == event.id,
+               CouncilEventRegistration.organization_id == event.organization_id)
+        .order_by(User.last_name, User.first_name, User.id)
+    ).all()
+
+
+def guest_rows(event):
+    return select(CouncilEventGuest).where(
+        CouncilEventGuest.event_id == event.id, CouncilEventGuest.organization_id == event.organization_id,
+    )
+
+
+def local_deadline(event):
+    return utc_datetime(event.registration_until).astimezone(MOSCOW) if event.registration_until else None
 
 
 def scoped_event(organization_id, event_id, *, lock=False):
@@ -89,30 +132,36 @@ def init_events(app):
                 "title": event.title,
                 "description": event.description,
                 "starts_at": event_start(event).astimezone(MOSCOW).strftime("%Y-%m-%dT%H:%M"),
+                "registration_until": local_deadline(event).strftime("%Y-%m-%dT%H:%M") if event.registration_until else "",
+                "guest_enabled": "1" if event.guest_link else "",
             }
         if not saving:
             return event_page("event_form.html", event=event, values=values)
 
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
-        raw_start = request.form.get("starts_at", "")
-        starts_at = None
-        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}", raw_start):
-            try:
-                starts_at = datetime.fromisoformat(raw_start).replace(tzinfo=MOSCOW)
-            except ValueError:
-                pass
+        starts_at = parse_local(request.form.get("starts_at", ""))
+        raw_until = request.form.get("registration_until", "")
+        registration_until = parse_local(raw_until)
+        guest_enabled = request.form.get("guest_enabled") == "1"
         if not 1 <= len(title) <= 200 or len(description) > 5000 or "\x00" in title + description:
             error = "Укажите название до 200 символов и описание до 5000 символов."
         elif starts_at is None or starts_at <= utcnow():
             error = "Укажите будущую дату и время по Москве."
+        elif raw_until and (registration_until is None or registration_until > starts_at):
+            error = "Укажите срок записи не позже начала мероприятия."
         else:
             if event is None:
                 event = CouncilEvent(organization_id=organization_id)
                 db.session.add(event)
             event.title = title
             event.description = description
-            event.starts_at = starts_at.astimezone(timezone.utc)
+            event.starts_at = starts_at
+            event.registration_until = registration_until
+            if guest_enabled and not event.guest_link:
+                event.guest_link = secrets.token_urlsafe(24)
+            elif not guest_enabled:
+                event.guest_link = None
             db.session.flush()
             event_id = event.id
             db.session.commit()
@@ -124,35 +173,42 @@ def init_events(app):
     def event_detail(organization_id, event_id):
         event = scoped_event(organization_id, event_id)
         registered = db.session.get(CouncilEventRegistration, (event_id, current_user.id)) is not None
-        participants = []
-        if g.membership.role in MANAGERS:
-            participants = db.session.scalars(
-                select(User).join(CouncilEventRegistration, CouncilEventRegistration.user_id == User.id)
-                .where(CouncilEventRegistration.event_id == event_id)
-                .order_by(User.last_name, User.first_name, User.id)
-            ).all()
+        can_manage = g.membership.role in MANAGERS
+        participants = members_registered(event) if can_manage else []
+        guests = db.session.scalars(guest_rows(event).order_by(CouncilEventGuest.id)).all() if can_manage else []
+        confirmed_guests = [guest for guest in guests if guest.status == "confirmed"]
         local_start = event_start(event).astimezone(MOSCOW)
-        started = event_start(event) <= utcnow()
+        now = utcnow()
+        started = event_start(event) <= now
+        accepting = registration_available(event, now)
         invitation = None
-        if g.membership.role in MANAGERS and event.registration_open and not started:
+        if can_manage and (accepting or event.guest_link):
+            if event.guest_link:
+                destination, parameters = "event_guest_detail", {"link": event.guest_link}
+                instructions = "Если у вас нет аккаунта SOVET, оставьте заявку. Её проверит организатор."
+            else:
+                destination, parameters = "event_detail", {"organization_id": organization_id, "event_id": event_id}
+                instructions = "Откройте ссылку ниже и нажмите «Записаться». При необходимости войдите в SOVET."
             link = url_for(
-                "event_detail", organization_id=organization_id, event_id=event_id,
-                _external=True, _scheme="https" if current_app.config["PRODUCTION"] else None,
+                destination, **parameters, _external=True, _scheme="https" if current_app.config["PRODUCTION"] else None,
             )
+            deadline = local_deadline(event)
+            deadline_line = f"Запись до: {deadline:%d.%m.%Y, %H:%M} МСК\n" if deadline else ""
             invitation = (
                 "Приглашение на мероприятие ШУС\n\n"
                 "Приглашаем вас принять участие.\n\n"
                 f"Мероприятие: {event.title}\n"
                 f"Дата: {local_start:%d.%m.%Y}\n"
-                f"Время: {local_start:%H:%M} МСК\n\n"
+                f"Время: {local_start:%H:%M} МСК\n"
+                f"{deadline_line}\n"
                 "Как подтвердить участие\n\n"
-                "Откройте ссылку ниже и нажмите «Записаться». "
-                "При необходимости войдите в SOVET.\n\n"
+                f"{instructions}\n\n"
                 f"{link}"
             )
         return event_page(
             "event_detail.html", event=event, registered=registered, participants=participants,
-            local_start=local_start, started=started, invitation=invitation,
+            local_start=local_start, started=started, invitation=invitation, accepting=accepting,
+            deadline=local_deadline(event), guests=guests, confirmed_count=len(participants) + len(confirmed_guests),
         )
 
     @app.post(base + "/<int:event_id>/registration")
@@ -165,7 +221,8 @@ def init_events(app):
         existing = db.session.get(CouncilEventRegistration, (event_id, current_user.id))
         if (action == "join") == (existing is not None):
             return event_redirect(organization_id, event_id)
-        if event_start(event) <= utcnow() or (action == "join" and not event.registration_open):
+        now = utcnow()
+        if event_start(event) <= now or (action == "join" and not registration_available(event, now)):
             return render_template(
                 "error.html", status=409, message="Запись на это мероприятие сейчас недоступна.",
             ), 409
@@ -200,3 +257,117 @@ def init_events(app):
         event.registration_open = status == "open"
         db.session.commit()
         return event_redirect(organization_id, event_id)
+
+    @app.route("/events/guest/<link>", methods=["GET", "POST"])
+    def event_guest_detail(link):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32}", link):
+            abort(404)
+        lookup = select(CouncilEvent).where(CouncilEvent.guest_link == link)
+        event = db.session.scalar(lookup)
+        if event is None:
+            abort(404)
+        if current_user.is_authenticated and db.session.get(Membership, (current_user.id, event.organization_id)):
+            return event_redirect(event.organization_id, event.id)
+        browser_key = session.get("event_guest_browser")
+        if not browser_key and request.method == "GET":
+            browser_key = session["event_guest_browser"] = secrets.token_urlsafe(24)
+        action_url = url_for("event_guest_detail", link=link)
+
+        def page(*, status=None, error=None, code=200):
+            response = make_response(render_template(
+                "event_guest.html", event=event, local_start=event_start(event).astimezone(MOSCOW),
+                deadline=local_deadline(event), accepting=registration_available(event, utcnow()),
+                status=status, error=error,
+            ), code)
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Referrer-Policy"] = "same-origin"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            return response
+
+        def guest_for_browser():
+            return db.session.scalar(guest_rows(event).where(CouncilEventGuest.browser_key == browser_key))
+
+        if request.method == "GET":
+            guest = guest_for_browser()
+            return page(status=guest.status if guest else None)
+        if not browser_key:
+            return redirect(action_url, code=303)
+        if not registration_available(event, utcnow()):
+            return page(error="Запись уже закрыта.", code=409)
+        name = " ".join(request.form.get("name", "").split())
+        if not (3 <= len(name) <= 100 and " " in name
+                and all(part[0].isalpha() and all(char.isalpha() or char in "-’'‑" for char in part)
+                        for part in name.split())):
+            return page(error="Укажите имя и фамилию без контактов и комментариев.", code=400)
+        if not allow_attempt("event_guest", request.remote_addr or "unknown", 120):
+            return page(error="Слишком много попыток. Попробуйте позже.", code=429)
+        # Re-read after the rate limiter commits; serialize checking the deadline and creating a row.
+        event = db.session.scalar(lookup.with_for_update().execution_options(populate_existing=True))
+        if event is None:
+            abort(404)
+        if guest_for_browser() is not None:
+            return redirect(action_url, code=303)
+        if not registration_available(event, utcnow()):
+            return page(error="Запись уже закрыта.", code=409)
+        queued = db.session.scalar(select(func.count()).select_from(CouncilEventGuest).where(
+            CouncilEventGuest.event_id == event.id, CouncilEventGuest.status != "declined",
+        ))
+        if queued >= 300:
+            return page(error="Набор заполнен. Обратитесь к организатору.", code=409)
+        db.session.add(CouncilEventGuest(
+            event_id=event.id, organization_id=event.organization_id, browser_key=browser_key, name=name,
+        ))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            if guest_for_browser() is None:
+                raise
+        return redirect(action_url, code=303)
+
+    @app.post(base + "/<int:event_id>/guests/<int:guest_id>")
+    @organization_required
+    def event_guest_decision(organization_id, event_id, guest_id):
+        lock_manager(organization_id)
+        event = scoped_event(organization_id, event_id, lock=True)
+        status = request.form.get("status")
+        if status not in ("confirmed", "declined"):
+            abort(400)
+        guest = db.session.scalar(guest_rows(event).where(CouncilEventGuest.id == guest_id))
+        if guest is None:
+            abort(404)
+        guest.status = status
+        db.session.commit()
+        return event_redirect(organization_id, event_id)
+
+    @app.get(base + "/<int:event_id>/participants.xlsx")
+    @organization_required
+    def event_export(organization_id, event_id):
+        if g.membership.role not in MANAGERS:
+            abort(403)
+        event = scoped_event(organization_id, event_id)
+        names = [" ".join(filter(None, (person.first_name, person.last_name))) or "Имя не указано"
+                 for person in members_registered(event)]
+        names.extend(db.session.scalars(
+            guest_rows(event).with_only_columns(CouncilEventGuest.name)
+            .where(CouncilEventGuest.status == "confirmed").order_by(CouncilEventGuest.name),
+        ))
+        output = BytesIO()
+        with Workbook(output, {"in_memory": True}) as workbook:
+            sheet = workbook.add_worksheet("Записались")
+            sheet.set_column("A:A", 32)
+            sheet.set_column("B:B", 48)
+            sheet.freeze_panes(1, 0)
+            header = workbook.add_format({"bold": True})
+            sheet.write_string(0, 0, "Имя и фамилия", header)
+            sheet.write_string(0, 1, "Мероприятие", header)
+            for row, name in enumerate(names, 1):
+                sheet.write_string(row, 0, name)
+                sheet.write_string(row, 1, event.title)
+        output.seek(0)
+        response = send_file(
+            output, as_attachment=True, download_name=f"event-{event.id}-participants.xlsx",
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response

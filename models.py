@@ -284,6 +284,8 @@ class CouncilEvent(db.Model):
     description = db.Column(db.Text, nullable=False)
     starts_at = db.Column(db.DateTime(timezone=True), nullable=False)
     registration_open = db.Column(db.Boolean, nullable=False, default=True)
+    registration_until = db.Column(db.DateTime(timezone=True))
+    guest_link = db.Column(db.String(48), unique=True, index=True)
 
     __table_args__ = (
         db.UniqueConstraint("id", "organization_id", name="uq_council_event_tenant"),
@@ -307,6 +309,24 @@ class CouncilEventRegistration(db.Model):
             name="fk_event_registration_member", ondelete="CASCADE",
         ),
         db.Index("ix_event_registration_member", "user_id", "organization_id"),
+    )
+
+
+class CouncilEventGuest(db.Model):
+    __tablename__ = "council_event_guests"
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, nullable=False)
+    organization_id = db.Column(db.Integer, nullable=False)
+    browser_key = db.Column(db.String(48), nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    status = db.Column(db.String(12), nullable=False, default="pending")
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ["event_id", "organization_id"], ["council_events.id", "council_events.organization_id"],
+            name="fk_event_guest_tenant", ondelete="CASCADE",
+        ),
+        db.UniqueConstraint("event_id", "browser_key", name="uq_event_guest_browser"),
+        db.CheckConstraint("status IN ('pending', 'confirmed', 'declined')", name="ck_event_guest_status"),
     )
 
 

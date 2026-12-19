@@ -21,6 +21,14 @@
     <textarea id="description" name="description" maxlength="5000" rows="5">{{ values.get('description', '') }}</textarea>
     <label for="starts_at">Начало по Москве</label>
     <input id="starts_at" name="starts_at" type="datetime-local" value="{{ values.get('starts_at', '') }}" required>
+    <label for="registration_until">Запись до (по Москве)</label>
+    <input id="registration_until" name="registration_until" type="datetime-local" value="{{ values.get('registration_until', '') }}">
+    <p>Если оставить пустым, запись закроется в момент начала.</p>
+    <label for="guest_enabled">
+      <input id="guest_enabled" name="guest_enabled" type="checkbox" value="1" {% if values.get('guest_enabled') %}checked{% endif %}>
+      Принимать заявки без аккаунта
+    </label>
+    <p>Любой, кому переслали ссылку, увидит название, время и описание. Гости попадут в список только после подтверждения.</p>
     <button>{{ 'Сохранить изменения' if event else 'Создать и открыть запись' }}</button>
   </form>
 </section>
