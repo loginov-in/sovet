@@ -105,14 +105,57 @@ document.querySelectorAll("[data-event-invitation]").forEach(section => {
       await navigator.clipboard.writeText(invitation.textContent);
       status.textContent = "Приглашение скопировано.";
     } catch {
+      const details = invitation.closest("details");
+      if (details) details.open = true;
       const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(invitation);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      status.textContent = "Текст выделен. Скопируйте его вручную.";
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(invitation);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      status.textContent = "Скопируйте текст вручную.";
     }
   });
+});
+
+document.querySelectorAll("[data-event-roster]").forEach(roster => {
+  const tablist = roster.querySelector("[data-event-tabs]");
+  const tabs = Array.from(tablist.querySelectorAll("[data-event-tab]"));
+  const panels = tabs.map(tab => document.getElementById(tab.dataset.eventTab));
+  if (panels.some(panel => !panel)) return;
+  tablist.setAttribute("role", "tablist");
+  function activate(selected, focus = false) {
+    tabs.forEach((tab, index) => {
+      const active = selected === index;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panels[index].hidden = !active;
+    });
+    if (focus) tabs[selected].focus();
+  }
+  tabs.forEach((tab, index) => {
+    const panel = panels[index];
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panel.id);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.tabIndex = 0;
+    tab.addEventListener("click", () => activate(index));
+    tab.addEventListener("keydown", event => {
+      let target;
+      if (event.key === "ArrowRight") target = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") target = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === "Home") target = 0;
+      else if (event.key === "End") target = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      activate(target, true);
+    });
+  });
+  activate(0);
+  roster.setAttribute("data-enhanced", "");
+  tablist.hidden = false;
 });
 
 (() => {

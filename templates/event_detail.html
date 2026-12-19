@@ -1,73 +1,127 @@
 {% extends "shell.html" %}
+{% from "ui_macros.html" import icon %}
 {% block title %}{{ event.title }} — SOVET{% endblock %}
 {% block crumb %}Мероприятия ШУС{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}">{% endblock %}
-{% block content %}
-<div class="page-heading">
-  <a href="{{ url_for('event_list', organization_id=organization.id) }}">К мероприятиям</a>
-  <h1>{{ event.title }}</h1>
-  {% if can_manage and not started %}
-  <a class="primary-link" href="{{ url_for('event_edit', organization_id=organization.id, event_id=event.id) }}">Редактировать</a>
-  {% endif %}
-</div>
-<section class="panel-section">
-  <p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
-  {% if event.description %}<p class="task-description">{{ event.description }}</p>{% endif %}
-  {% if deadline %}
-  <p>Запись до <time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
-  {% endif %}
-  {% if registered %}<p role="status">Вы записаны</p>{% endif %}
-  {% if started %}<p>Запись завершена</p>{% elif not accepting %}<p>Запись закрыта</p>{% endif %}
+{% macro registration_action() %}
+  {% if registered %}<span class="event-detail-badge event-detail-badge--positive" role="status">Вы записаны</span>{% endif %}
   {% if not started and (registered or accepting) %}
   <form method="post" action="{{ url_for('event_registration', organization_id=organization.id, event_id=event.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button name="action" value="{{ 'leave' if registered else 'join' }}">{{ 'Отменить запись' if registered else 'Записаться' }}</button>
+    <button class="event-detail-button{% if not can_manage and not registered %} event-detail-button--primary{% endif %}"
+            name="action" value="{{ 'leave' if registered else 'join' }}">
+      {{ 'Отменить запись' if registered else ('Записаться самому' if can_manage else 'Записаться') }}
+    </button>
   </form>
   {% endif %}
-</section>
-{% if invitation %}
-<section class="panel-section event-invitation" aria-labelledby="event-invitation-heading" data-event-invitation>
-  <div class="event-invitation-header">
-    <h2 id="event-invitation-heading">Приглашение для чата</h2>
-    <button type="button" class="secondary" data-copy-invitation hidden>Скопировать приглашение</button>
+{% endmacro %}
+{% block content %}
+<div class="event-detail{% if not can_manage %} event-detail--member{% endif %}">
+  <a class="event-detail-back" href="{{ url_for('event_list', organization_id=organization.id) }}">{{ icon('back') }} К мероприятиям</a>
+  <header class="event-detail-header">
+    <div class="event-detail-title">
+      <h1>{{ event.title }}</h1>
+      <span class="event-detail-badge{% if accepting %} event-detail-badge--positive{% endif %}">
+        {% if started %}Запись завершена{% elif accepting %}Запись открыта{% else %}Запись закрыта{% endif %}
+      </span>
+    </div>
+    {% if can_manage and not started %}
+    <a class="event-detail-button" href="{{ url_for('event_edit', organization_id=organization.id, event_id=event.id) }}">{{ icon('edit') }} Редактировать</a>
+    {% endif %}
+  </header>
+
+  <dl class="event-detail-card event-detail-facts">
+    <div><dt>Начало</dt><dd><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></dd></div>
+    {% if event.description %}<div><dt>О мероприятии</dt><dd class="event-detail-description">{{ event.description }}</dd></div>{% endif %}
+    <div><dt>Запись до</dt><dd>{% if deadline %}<time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time>{% else %}До начала мероприятия{% endif %}</dd></div>
+  </dl>
+
+  {% if can_manage %}
+  {% set pending_guests = guests|selectattr('status', 'equalto', 'pending')|list %}
+  <div class="event-detail-grid{% if not invitation and not registered and started %} event-detail-grid--single{% endif %}">
+    <section class="event-detail-card event-detail-roster" aria-labelledby="event-roster-title">
+      <header class="event-detail-toolbar">
+        <h2 id="event-roster-title">Участники</h2>
+        <a class="event-detail-button" href="{{ url_for('event_export', organization_id=organization.id, event_id=event.id) }}" download>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          Скачать Excel
+        </a>
+      </header>
+      <div {% if event.guest_link or guests %}data-event-roster{% endif %}>
+        {% if event.guest_link or guests %}
+        <div class="event-detail-tabs" data-event-tabs hidden aria-label="Списки участников">
+          <button type="button" id="event-tab-confirmed" data-event-tab="event-confirmed">Записались ({{ confirmed_count }})</button>
+          <button type="button" id="event-tab-guests" data-event-tab="event-guests">Заявки гостей{% if pending_guests %} <span class="event-detail-count">{{ pending_guests|length }}</span>{% endif %}</button>
+        </div>
+        {% endif %}
+        <section id="event-confirmed" class="event-detail-roster-panel">
+          <h3 class="event-detail-section-label">Записались ({{ confirmed_count }})</h3>
+          {% if confirmed_count %}
+          <ul class="event-detail-people">
+            {% for person in participants %}
+            <li class="event-detail-person"><strong>{{ person.display_name }}</strong><span>Участник ШУС</span><span class="event-detail-badge event-detail-badge--positive">Есть запись</span></li>
+            {% endfor %}
+            {% for guest in guests if guest.status == 'confirmed' %}
+            <li class="event-detail-person"><strong>{{ guest.name }}</strong><span>Гость</span><span class="event-detail-badge event-detail-badge--positive">Подтверждена</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="event-detail-empty">Пока никто не записался.</p>{% endif %}
+        </section>
+        {% if event.guest_link or guests %}
+        <section id="event-guests" class="event-detail-roster-panel">
+          <h3 class="event-detail-section-label">Заявки гостей</h3>
+          {% if guests %}
+          <ul class="event-detail-people">
+            {% for guest in guests %}
+            <li class="event-detail-person event-detail-person--review">
+              <div><strong>{{ guest.name }}</strong>
+              <p class="event-detail-guest-status">{{ {'pending': 'Ждёт подтверждения', 'confirmed': 'Подтверждена', 'declined': 'Отклонена'}[guest.status] }}</p></div>
+              <form class="event-detail-review-actions" method="post" action="{{ url_for('event_guest_decision', organization_id=organization.id, event_id=event.id, guest_id=guest.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if guest.status != 'confirmed' %}<button class="event-detail-button event-detail-button--primary" name="status" value="confirmed">Подтвердить</button>{% endif %}
+                {% if guest.status != 'declined' %}<button class="event-detail-button" name="status" value="declined">Отклонить</button>{% endif %}
+              </form>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="event-detail-empty">Заявок пока нет.</p>{% endif %}
+        </section>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if invitation or registered or not started %}
+    <aside class="event-detail-side" aria-label="Действия с мероприятием">
+      {% if invitation %}
+      <section class="event-detail-card event-detail-share" aria-labelledby="event-invitation-heading" data-event-invitation>
+        <h2 id="event-invitation-heading">Приглашение для чата</h2>
+        <p>{{ 'Гости могут подать заявку без аккаунта.' if event.guest_link else 'Чтобы записаться, участнику нужно войти в SOVET.' }}</p>
+        <button type="button" class="event-detail-button event-detail-button--primary" data-copy-invitation hidden>Скопировать приглашение</button>
+        <p class="event-invitation-status" role="status" data-copy-status></p>
+        <details class="event-detail-invitation">
+          <summary>Посмотреть текст</summary>
+          <pre class="event-invitation-preview" data-invitation-text>{{ invitation }}</pre>
+        </details>
+      </section>
+      {% endif %}
+      {% if registered or not started %}
+      <section class="event-detail-card event-detail-actions" aria-label="Участие и управление записью">
+        {{ registration_action() }}
+        {% if not started %}
+        <form method="post" action="{{ url_for('event_registration_status', organization_id=organization.id, event_id=event.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="event-detail-button event-detail-button--quiet" name="status" value="{{ 'closed' if event.registration_open else 'open' }}">{{ 'Закрыть запись' if event.registration_open else 'Открыть запись' }}</button>
+        </form>
+        {% endif %}
+      </section>
+      {% endif %}
+    </aside>
+    {% endif %}
   </div>
-  <pre class="event-invitation-preview" data-invitation-text>{{ invitation }}</pre>
-  <p class="event-invitation-status" role="status" data-copy-status></p>
-</section>
-{% endif %}
-{% if can_manage %}
-<section class="panel-section">
-  <h2>Записались ({{ confirmed_count }})</h2>
-  <p><a class="secondary" href="{{ url_for('event_export', organization_id=organization.id, event_id=event.id) }}">Скачать Excel</a></p>
-  {% if confirmed_count %}
-  <ul>
-    {% for person in participants %}<li>{{ person.display_name }}</li>{% endfor %}
-    {% for guest in guests if guest.status == 'confirmed' %}<li>{{ guest.name }} (гость)</li>{% endfor %}
-  </ul>
-  {% else %}<p>Пока никто не записался.</p>{% endif %}
-  {% if not started %}
-  <form method="post" action="{{ url_for('event_registration_status', organization_id=organization.id, event_id=event.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="secondary" name="status" value="{{ 'closed' if event.registration_open else 'open' }}">{{ 'Закрыть запись' if event.registration_open else 'Открыть запись' }}</button>
-  </form>
+  {% elif registered or (not started and accepting) %}
+  <section class="event-detail-card event-detail-member-action" aria-label="Моя запись">
+    {{ registration_action() }}
+  </section>
   {% endif %}
-</section>
-{% if guests %}
-<section class="panel-section">
-  <h2>Заявки гостей</h2>
-  <ul>
-    {% for guest in guests %}
-    <li>
-      <p>{{ guest.name }} · {{ {'pending': 'Ждёт подтверждения', 'confirmed': 'Подтверждена', 'declined': 'Отклонена'}[guest.status] }}</p>
-      <form method="post" action="{{ url_for('event_guest_decision', organization_id=organization.id, event_id=event.id, guest_id=guest.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% if guest.status != 'confirmed' %}<button name="status" value="confirmed">Подтвердить</button>{% endif %}
-        {% if guest.status != 'declined' %}<button class="secondary" name="status" value="declined">Отклонить</button>{% endif %}
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-{% endif %}
+</div>
 {% endblock %}

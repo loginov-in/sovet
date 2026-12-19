@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 import re
 import time
 import urllib.request
@@ -77,7 +77,22 @@ with sync_playwright() as p:
     page.get_by_label("Запись до (по Москве)").fill("2099-12-20T13:00")
     page.get_by_label("Принимать заявки без аккаунта").check()
     page.get_by_role("button", name="Создать и открыть запись").click()
-    invite = page.locator("[data-invitation-text]").inner_text()
+    invitation_preview = page.locator("[data-invitation-text]")
+    button = page.get_by_role("button", name="Скопировать приглашение")
+    assert button.is_visible()
+    assert not invitation_preview.is_visible()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    button.click()
+    expect(page.locator("[data-copy-status]")).to_have_text("Приглашение скопировано.")
+    invite = page.evaluate("navigator.clipboard.readText()")
+    assert not invitation_preview.is_visible()
+    page.get_by_text("Посмотреть текст", exact=True).click()
+    assert invitation_preview.is_visible()
+    assert invite == invitation_preview.text_content()
+    for width in (320, 390, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+    page.set_viewport_size({"width": 390, "height": 844})
     link = re.search(r"http://127\.0\.0\.1:8000/events/guest/[A-Za-z0-9_-]+", invite).group(0)
     guest = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     guest.goto(link)
@@ -86,7 +101,16 @@ with sync_playwright() as p:
     guest.get_by_role("button", name="Подать заявку").click()
     assert "ждёт подтверждения" in guest.locator("[role=status]").inner_text()
     page.reload()
+    confirmed = page.get_by_role("tab", name="Записались (0)")
+    applications = page.get_by_role("tab", name="Заявки гостей")
+    assert confirmed.get_attribute("aria-selected") == "true"
+    assert applications.get_attribute("aria-selected") == "false"
+    confirmed.focus()
+    page.keyboard.press("ArrowRight")
+    assert applications.get_attribute("aria-selected") == "true"
+    assert page.get_by_role("tabpanel", name="Заявки гостей").is_visible()
     page.get_by_role("button", name="Подтвердить", exact=True).click()
+    assert page.get_by_role("tab", name="Записались (1)").get_attribute("aria-selected") == "true"
     guest.reload()
     assert "Ты записан" in guest.locator("[role=status]").inner_text()
     with page.expect_download() as downloaded:
