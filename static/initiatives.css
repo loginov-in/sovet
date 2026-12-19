@@ -9,6 +9,15 @@
   gap: 10px;
 }
 
+.initiative-workspace {
+  max-width: 76rem;
+}
+
+.initiative-heading .initiative-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
 .initiative-heading {
   justify-content: space-between;
   gap: 14px 20px;
@@ -44,6 +53,12 @@
 
 .initiative-actions {
   position: relative;
+}
+
+.initiative-actions > button,
+.initiative-heading > form > button {
+  min-height: 44px;
+  margin: 0;
 }
 
 .initiative-menu {
@@ -100,29 +115,46 @@
 
 .initiative-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
-  align-items: start;
-  gap: 14px;
+  gap: 18px;
+}
+
+.initiative-proposals.panel-section {
+  padding: clamp(12px, 2vw, 24px);
+  border-color: var(--line);
+  margin-bottom: 0;
 }
 
 .initiative-filters {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
   gap: 6px;
 }
 
 .initiative-filters a {
   display: inline-flex;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: .88rem;
+  align-items: center;
+  min-height: 44px;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: .9rem;
+}
+
+.initiative-filters a:hover {
+  background: var(--hover);
 }
 
 .initiative-filters a[aria-current] {
   background: var(--selected);
   color: var(--accent-text);
-  border-color: transparent;
+  font-weight: 650;
+}
+
+.initiative-filters a:focus-visible,
+.initiative-row:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
 }
 
 .initiative-filters a span {
@@ -131,11 +163,13 @@
 }
 
 .initiative-list {
-  display: grid;
-  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.initiative-list li + li {
+  border-top: 1px solid var(--line);
 }
 
 .initiative-row {
@@ -143,9 +177,9 @@
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 10px;
+  min-height: 64px;
   padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .initiative-row:hover {
@@ -156,6 +190,10 @@
   display: grid;
   gap: 4px;
   overflow-wrap: anywhere;
+}
+
+.initiative-row-title time {
+  font-size: .88rem;
 }
 
 .initiative-row-title time,
@@ -200,22 +238,50 @@
   margin-top: 12px;
 }
 
-.initiative-summary h3 {
-  margin: 14px 0 6px;
-  color: var(--muted);
-  font-size: .92rem;
+.initiative-empty {
+  padding: 30px 12px;
+  text-align: center;
+}
+
+.initiative-empty h2 {
+  margin: 0 0 8px;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+.initiative-empty p {
+  margin: 0;
+}
+
+.initiative-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 4px 2px;
+  gap: 8px 20px;
+}
+
+.initiative-summary h2 {
+  margin: 0;
+  font-size: .9rem;
 }
 
 .initiative-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   margin: 0;
+  font-size: .9rem;
 }
 
 .initiative-summary dl > div {
   display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  gap: 6px;
+}
+
+.initiative-summary dt {
+  margin: 0;
+  color: var(--muted);
 }
 
 .initiative-summary dd {
@@ -236,12 +302,6 @@
   border-radius: 10px;
 }
 
-@media (max-width: 1050px) {
-  .initiative-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 540px) {
   .initiative-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -252,7 +312,7 @@
     grid-column: 1 / span 2;
   }
 
-  .initiative-status {
+  .initiative-row .initiative-status {
     grid-column: 1;
     grid-row: 2;
   }

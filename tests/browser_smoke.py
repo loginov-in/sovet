@@ -69,6 +69,36 @@ with sync_playwright() as p:
     assert page.locator(".team-tabs a[aria-current=page]").inner_text().startswith("Приглашения")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
+    # The initiative inbox remains usable on a phone and by keyboard.
+    bank = base + "/initiatives"
+    page.goto(bank)
+    expect(page.get_by_role("heading", name="Предложений пока нет")).to_be_visible()
+    page.get_by_role("button", name="Открыть приём идей").click()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.get_by_role("button", name="Скопировать ссылку на форму").click()
+    expect(page.locator("[data-idea-copy-status]")).to_have_text("Ссылка скопирована.")
+    public_url = page.evaluate("navigator.clipboard.readText()")
+    visitor = browser.new_page()
+    visitor.goto(public_url)
+    idea_title = "Уголок для чтения в школьной библиотеке"
+    visitor.locator("[name=title]").fill(idea_title)
+    visitor.locator("[name=description]").fill("Тестовое предложение для проверки списка.")
+    visitor.locator("button[type=submit]").click()
+    expect(visitor.get_by_text("Идея отправлена")).to_be_visible()
+    visitor.close()
+    for width in (320, 390, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.goto(bank)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+        expect(page.get_by_role("link", name=re.compile(idea_title))).to_be_visible()
+    page.get_by_role("link", name="Принятые 0").click()
+    expect(page.get_by_text("Нет предложений с этим статусом")).to_be_visible()
+    page.get_by_role("link", name="Показать все предложения").click()
+    page.get_by_role("link", name=re.compile(idea_title)).focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name=idea_title)).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+
     # Guests with no SOVET session can apply from the chat link.
     page.goto(base + "/events/new")
     page.get_by_label("Название", exact=True).fill("Волонтёрская встреча")
