@@ -40,3 +40,5 @@ Unauthorized request: 401. Missing or inaccessible organization/resource: 404. A
 ## Before production
 
 Test the OAuth browser → verified app handoff, MFA, code expiry and reuse, expired/revoked access, a separate organization, concurrent registration, and behavior after restart and loss of network. Keep the online integration separate from the offline demo APK.
+
+Configure `MOBILE_ANDROID_PACKAGE` and `MOBILE_ANDROID_CERT_SHA256` together with the callback. The backend serves the Android verification file at `/.well-known/assetlinks.json` only for that exact public callback host over HTTPS. Use the certificate of the APK installed by the tester, not a Play certificate unless distributing through Play. Use different packages and signing identities for staging and production.

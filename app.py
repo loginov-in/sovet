@@ -36,6 +36,8 @@ def create_app(config=None):
         TRUSTED_HOSTS=[h.strip() for h in os.getenv('TRUSTED_HOSTS', '').split(',') if h.strip()] or None,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         MOBILE_AUTH_REDIRECT_URI=os.getenv("MOBILE_AUTH_REDIRECT_URI", ""),
+        MOBILE_ANDROID_PACKAGE=os.getenv("MOBILE_ANDROID_PACKAGE", ""),
+        MOBILE_ANDROID_CERT_SHA256=os.getenv("MOBILE_ANDROID_CERT_SHA256", ""),
     )
     if config:
         app.config.update(config)

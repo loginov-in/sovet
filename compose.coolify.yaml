@@ -30,6 +30,8 @@ services:
       PASSKEY_ORIGIN: https://${SERVICE_FQDN_APP_8000}
       PASSKEY_RP_ID: ${SERVICE_FQDN_APP_8000}
       MOBILE_AUTH_REDIRECT_URI: "${MOBILE_AUTH_REDIRECT_URI:-}"
+      MOBILE_ANDROID_PACKAGE: "${MOBILE_ANDROID_PACKAGE:-}"
+      MOBILE_ANDROID_CERT_SHA256: "${MOBILE_ANDROID_CERT_SHA256:-}"
       ALLOW_WORKSPACE_CREATION: 'false'
     command: ["sh", "-ec", "python -m deploy.migrate && exec gunicorn --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 4 --timeout 60 --graceful-timeout 30 --keep-alive 5 'app:create_app()'"]
     expose: ["8000"]

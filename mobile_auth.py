@@ -20,6 +20,8 @@ from models import MobileAuthorizationCode, MobileAccessToken, User, utcnow
 
 CLIENT_ID = "sovet-android"
 SCOPES = "mobile"
+ANDROID_PACKAGE = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+")
+ANDROID_FINGERPRINT = re.compile(r"(?:[A-F0-9]{2}:){31}[A-F0-9]{2}")
 TOKEN_TYPE = re.compile(r"[A-Za-z0-9._~-]{32,128}")
 STATE = re.compile(r"[A-Za-z0-9._~-]{16,128}")
 S256_CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -133,6 +135,26 @@ def init_mobile_auth(app):
         if (uri.scheme != "https" or not uri.hostname or uri.username or uri.password
                 or uri.path != "/mobile/callback" or uri.query or uri.fragment or len(callback) > 500):
             raise RuntimeError("MOBILE_AUTH_REDIRECT_URI must be an exact HTTPS /mobile/callback URL")
+    package = app.config["MOBILE_ANDROID_PACKAGE"]
+    fingerprint = app.config["MOBILE_ANDROID_CERT_SHA256"].upper()
+    if (package or fingerprint) and (not callback or not ANDROID_PACKAGE.fullmatch(package)
+                                     or not ANDROID_FINGERPRINT.fullmatch(fingerprint)):
+        raise RuntimeError("Android App Links require package, SHA-256 certificate fingerprint and HTTPS callback")
+
+    @app.get("/.well-known/assetlinks.json")
+    def mobile_assetlinks():
+        if not mobile_ready() or not request.is_secure or not package:
+            abort(404)
+        if request.host.lower() != urlsplit(callback).netloc.lower():
+            abort(404)
+        return jsonify([{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app", "package_name": package,
+                "sha256_cert_fingerprints": [fingerprint],
+            },
+        }])
+
     app.config.update(OAUTH2_SCOPES_SUPPORTED=[SCOPES], OAUTH2_TOKEN_EXPIRES_IN={"authorization_code": 3600})
     authorize = AuthorizationServer(app, query_client=lambda client_id: (
         MobileClient(callback) if callback and client_id == CLIENT_ID else None

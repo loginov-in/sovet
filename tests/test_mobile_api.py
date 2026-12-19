@@ -240,3 +240,22 @@ def test_authorization_code_exchange_is_atomic_on_postgresql(setup):
         assert sorted(future.result(timeout=20) for future in results) == [200, 400]
     with app.app_context():
         assert len(db.session.scalars(select(MobileAccessToken)).all()) == 1
+
+
+def test_verified_app_links_use_configured_tls_host_only(config, monkeypatch):
+    from app import create_app
+
+    fingerprint = ":".join(["AB"] * 32)
+    monkeypatch.setenv("MOBILE_ANDROID_PACKAGE", "ru.my1409.sovet.staging")
+    monkeypatch.setenv("MOBILE_ANDROID_CERT_SHA256", fingerprint.lower())
+    app = create_app(dict(TESTING=True, SECRET_KEY="synthetic", SQLALCHEMY_DATABASE_URI="sqlite:///:memory:"))
+    app_path = "/.well-known/assetlinks.json"
+    assert app.test_client().get(app_path).status_code == 404
+    assert app.test_client().get(app_path, base_url="https://other.invalid").status_code == 404
+    response = app.test_client().get(app_path, base_url=BASE_URL)
+    assert response.status_code == 200
+    assert response.json == [{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {"namespace": "android_app", "package_name": "ru.my1409.sovet.staging",
+                   "sha256_cert_fingerprints": [fingerprint]},
+    }]
