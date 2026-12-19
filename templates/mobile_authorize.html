@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Подключение Android — SOVET{% endblock %}
+{% block content %}
+<div class="identity-heading">
+  <h1>Подключить SOVET для Android?</h1>
+  <p>Приложение сможет показывать и обновлять ваши поручения, записывать вас на мероприятия и отменять запись.</p>
+</div>
+<form method="post" class="identity-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button name="approval" value="allow">Продолжить в приложении</button>
+  <button class="secondary" name="approval" value="deny">Отмена</button>
+</form>
+{% endblock %}

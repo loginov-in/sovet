@@ -365,3 +365,31 @@ class PublicIdeaComment(db.Model):
             name="fk_public_idea_comment_tenant", ondelete="CASCADE",
         ),
     )
+
+
+class MobileAuthorizationCode(db.Model):
+    __tablename__ = "mobile_authorization_codes"
+    digest = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    session_version = db.Column(db.Integer, nullable=False)
+    redirect_uri = db.Column(db.String(500), nullable=False)
+    code_challenge = db.Column(db.String(43), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+
+    def get_redirect_uri(self):
+        return self.redirect_uri
+
+    def get_scope(self):
+        return "mobile"
+
+    @property
+    def code_challenge_method(self):
+        return "S256"
+
+
+class MobileAccessToken(db.Model):
+    __tablename__ = "mobile_access_tokens"
+    digest = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    session_version = db.Column(db.Integer, nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)

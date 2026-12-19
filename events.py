@@ -110,6 +110,37 @@ def event_redirect(organization_id, event_id):
     return redirect(url_for("event_detail", organization_id=organization_id, event_id=event_id), code=303)
 
 
+class RegistrationClosed(Exception):
+    pass
+
+
+def change_event_registration(organization_id, event_id, user_id, join):
+    event = scoped_event(organization_id, event_id, lock=True)
+    if db.session.get(Membership, (user_id, organization_id), populate_existing=True) is None:
+        abort(404)
+    existing = db.session.get(CouncilEventRegistration, (event_id, user_id))
+    if join == (existing is not None):
+        return event
+    now = utcnow()
+    if event_start(event) <= now or (join and not registration_available(event, now)):
+        raise RegistrationClosed()
+    if existing is not None:
+        db.session.delete(existing)
+    else:
+        db.session.add(CouncilEventRegistration(
+            event_id=event_id, user_id=user_id, organization_id=organization_id,
+        ))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        if db.session.get(Membership, (user_id, organization_id)) is None:
+            abort(404)
+        if not join or db.session.get(CouncilEventRegistration, (event_id, user_id)) is None:
+            raise
+    return event
+
+
 def init_events(app):
     base = "/workspace/<int:organization_id>/events"
 
@@ -228,29 +259,12 @@ def init_events(app):
         action = request.form.get("action")
         if action not in ("join", "leave"):
             abort(400)
-        event = scoped_event(organization_id, event_id, lock=True)
-        existing = db.session.get(CouncilEventRegistration, (event_id, current_user.id))
-        if (action == "join") == (existing is not None):
-            return event_redirect(organization_id, event_id)
-        now = utcnow()
-        if event_start(event) <= now or (action == "join" and not registration_available(event, now)):
+        try:
+            change_event_registration(organization_id, event_id, current_user.id, action == "join")
+        except RegistrationClosed:
             return render_template(
                 "error.html", status=409, message="Запись на это мероприятие сейчас недоступна.",
             ), 409
-        if existing:
-            db.session.delete(existing)
-        else:
-            db.session.add(CouncilEventRegistration(
-                event_id=event_id, user_id=current_user.id, organization_id=organization_id,
-            ))
-        try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            if db.session.get(Membership, (current_user.id, organization_id)) is None:
-                abort(404)
-            if action != "join" or db.session.get(CouncilEventRegistration, (event_id, current_user.id)) is None:
-                raise
         return event_redirect(organization_id, event_id)
 
     @app.post(base + "/<int:event_id>/status")
