@@ -144,3 +144,120 @@ def test_invitation_links_directly_to_event_after_login(setup):
     assert post(guest, detail + "/registration", action="join").status_code == 303
     assert post(owner, detail + "/status", status="closed").status_code == 303
     assert "Приглашение для чата" not in owner.get(detail).text
+
+
+def guest_path(owner, detail):
+    import re
+    return re.search(r"/events/guest/[A-Za-z0-9_-]{32}", owner.get(detail).text).group()
+
+
+def test_guest_application_moderation_and_excel(setup):
+    from io import BytesIO
+    from zipfile import ZipFile
+    from test_inbox import token
+    from models import CouncilEventGuest
+
+    app, (org, _, _) = setup
+    owner, member, outsider = [login(app, name) for name in ("owner", "member", "outside")]
+    detail = create_event(owner, f"/workspace/{org}/events", title="=1+1", guest_enabled="1").location
+    path = guest_path(owner, detail)
+    assert member.get(path).location == detail
+    assert post(member, detail + "/registration", action="join").status_code == 303
+    guest, other_guest = app.test_client(), app.test_client()
+    assert guest.post(path, data={"name": "Анна Примерова"}).status_code == 400
+    assert guest.post(path, data={"name": "Анна @email.ru", "csrf_token": token(guest, path)}).status_code == 400
+    data = {"name": "Анна Примерова", "csrf_token": token(guest, path)}
+    for _ in range(2):
+        assert guest.post(path, data=data).status_code == 303
+    assert "Заявка ждёт подтверждения" in guest.get(path).text
+    assert "Анна Примерова" not in other_guest.get(path).text
+    assert "Анна Примерова" not in member.get(detail).text
+
+    export = detail + "/participants.xlsx"
+    assert guest.get(export).status_code == 302
+    assert member.get(export).status_code == 403
+    assert outsider.get(export).status_code == 404
+
+    def spreadsheet():
+        response = owner.get(export)
+        assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        assert response.mimetype.endswith("spreadsheetml.sheet")
+        with ZipFile(BytesIO(response.data)) as archive:
+            assert b"<f>" not in archive.read("xl/worksheets/sheet1.xml")
+            return archive.read("xl/sharedStrings.xml").decode()
+
+    assert "Анна Примерова" not in spreadsheet()
+    with app.app_context():
+        guest_id = db.session.execute(select(CouncilEventGuest.id)).scalar_one()
+    review = f"{detail}/guests/{guest_id}"
+    assert post(member, review, status="confirmed").status_code == 403
+    another_event = create_event(owner, f"/workspace/{org}/events", guest_enabled="1").location
+    assert post(owner, f"{another_event}/guests/{guest_id}", status="confirmed").status_code == 404
+    assert post(owner, review, status="confirmed").status_code == 303
+    assert "Ты записан" in guest.get(path).text
+    assert "Записались (2)" in owner.get(detail).text
+    assert "Анна Примерова" in spreadsheet()
+    assert "member@example.com" not in spreadsheet()
+    assert "=1+1" in spreadsheet()
+    assert post(owner, review, status="declined").status_code == 303
+    assert "Анна Примерова" not in spreadsheet()
+
+
+def test_deadline_is_enforced_on_submit_and_link_remains_readable(setup, monkeypatch):
+    from test_inbox import token
+
+    app, (org, _, _) = setup
+    owner, member = [login(app, name) for name in ("owner", "member")]
+    base = f"/workspace/{org}/events"
+    assert create_event(owner, base, registration_until="2099-12-20T14:31").status_code == 400
+    detail = create_event(owner, base, registration_until="2099-12-20T13:00", guest_enabled="1").location
+    path = guest_path(owner, detail)
+    guest = app.test_client()
+    stale_token = token(guest, path)
+    assert guest.get(path).headers["Cache-Control"] == "no-store"
+
+    monkeypatch.setattr("events.utcnow", lambda: datetime(2099, 12, 20, 10, 0, tzinfo=timezone.utc))
+    assert "Запись закрыта" in guest.get(path).text
+    assert "Актовый зал" in guest.get(path).text
+    assert guest.post(path, data={"name": "Анна Примерова", "csrf_token": stale_token}).status_code == 409
+    assert post(member, detail + "/registration", action="join").status_code == 409
+    assert post(owner, detail + "/edit", title="Встреча ШУС", starts_at="2099-12-20T14:30").status_code == 303
+    assert guest.get(path).status_code == 404
+
+
+def test_postgres_simultaneous_guest_submissions(setup):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    import pytest
+    from models import CouncilEventGuest
+    from test_inbox import token
+
+    app, (org, _, _) = setup
+    with app.app_context():
+        if db.engine.dialect.name != "postgresql":
+            pytest.skip("Concurrent event writes use PostgreSQL row locks.")
+    owner = login(app, "owner")
+    path = guest_path(owner, create_event(owner, f"/workspace/{org}/events", guest_enabled="1").location)
+
+    # Six separate sessions plus eight simultaneous requests from one browser.
+    sessions = []
+    for _ in range(7):
+        guest = app.test_client()
+        csrf = token(guest, path)
+        cookie = guest.get_cookie(app.config["SESSION_COOKIE_NAME"])
+        sessions.append((csrf, cookie.value))
+    requests = sessions[:6] + [sessions[-1]] * 8
+    ready = Barrier(len(requests), timeout=15)
+
+    def send(pair):
+        csrf, cookie = pair
+        client = app.test_client()
+        client.set_cookie(app.config["SESSION_COOKIE_NAME"], cookie)
+        ready.wait()
+        return client.post(path, data={"csrf_token": csrf, "name": "Участник Примеров"}).status_code
+
+    with ThreadPoolExecutor(max_workers=len(requests)) as pool:
+        assert list(pool.map(send, requests)) == [303] * len(requests)
+    with app.app_context():
+        assert len(db.session.scalars(select(CouncilEventGuest)).all()) == len(sessions)

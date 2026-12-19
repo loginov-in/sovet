@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} — SOVET{% endblock %}
+{% block content %}
+<p>Мероприятие ШУС</p>
+<h1>{{ event.title }}</h1>
+<p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
+{% if event.description %}<p>{{ event.description }}</p>{% endif %}
+{% if deadline %}
+<p>Запись до <time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
+{% endif %}
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if status == 'confirmed' %}
+<p role="status">Ты записан.</p>
+{% elif status == 'pending' %}
+<p role="status">Заявка ждёт подтверждения. Открой эту ссылку позже в том же браузере, чтобы узнать решение.</p>
+{% elif status == 'declined' %}
+<p role="status">Заявку не подтвердили. Если есть вопрос, обратись к организатору.</p>
+{% elif accepting %}
+<form method="post" class="identity-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="guest-name">Имя и фамилия</label>
+  <input id="guest-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="guest-notice">
+  <p id="guest-notice">Имя увидит организатор. Запись подтвердит он.</p>
+  <button type="submit">Подать заявку</button>
+</form>
+<p><a href="{{ url_for('event_detail', organization_id=event.organization_id, event_id=event.id) }}">У меня есть аккаунт SOVET</a></p>
+{% else %}
+<p role="status">Запись закрыта.</p>
+{% endif %}
+{% endblock %}

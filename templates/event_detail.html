@@ -13,9 +13,12 @@
 <section class="panel-section">
   <p><time datetime="{{ local_start.isoformat() }}">{{ local_start.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
   {% if event.description %}<p class="task-description">{{ event.description }}</p>{% endif %}
-  {% if registered %}<p>Вы записаны</p>{% endif %}
-  {% if started %}<p>Запись завершена</p>{% elif not event.registration_open %}<p>Запись закрыта</p>{% endif %}
-  {% if not started and (registered or event.registration_open) %}
+  {% if deadline %}
+  <p>Запись до <time datetime="{{ deadline.isoformat() }}">{{ deadline.strftime('%d.%m.%Y, %H:%M') }} МСК</time></p>
+  {% endif %}
+  {% if registered %}<p role="status">Вы записаны</p>{% endif %}
+  {% if started %}<p>Запись завершена</p>{% elif not accepting %}<p>Запись закрыта</p>{% endif %}
+  {% if not started and (registered or accepting) %}
   <form method="post" action="{{ url_for('event_registration', organization_id=organization.id, event_id=event.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button name="action" value="{{ 'leave' if registered else 'join' }}">{{ 'Отменить запись' if registered else 'Записаться' }}</button>
@@ -34,9 +37,13 @@
 {% endif %}
 {% if can_manage %}
 <section class="panel-section">
-  <h2>Записались ({{ participants|length }})</h2>
-  {% if participants %}
-  <ul>{% for person in participants %}<li>{{ person.display_name }}</li>{% endfor %}</ul>
+  <h2>Записались ({{ confirmed_count }})</h2>
+  <p><a class="secondary" href="{{ url_for('event_export', organization_id=organization.id, event_id=event.id) }}">Скачать Excel</a></p>
+  {% if confirmed_count %}
+  <ul>
+    {% for person in participants %}<li>{{ person.display_name }}</li>{% endfor %}
+    {% for guest in guests if guest.status == 'confirmed' %}<li>{{ guest.name }} (гость)</li>{% endfor %}
+  </ul>
   {% else %}<p>Пока никто не записался.</p>{% endif %}
   {% if not started %}
   <form method="post" action="{{ url_for('event_registration_status', organization_id=organization.id, event_id=event.id) }}">
@@ -45,5 +52,22 @@
   </form>
   {% endif %}
 </section>
+{% if guests %}
+<section class="panel-section">
+  <h2>Заявки гостей</h2>
+  <ul>
+    {% for guest in guests %}
+    <li>
+      <p>{{ guest.name }} · {{ {'pending': 'Ждёт подтверждения', 'confirmed': 'Подтверждена', 'declined': 'Отклонена'}[guest.status] }}</p>
+      <form method="post" action="{{ url_for('event_guest_decision', organization_id=organization.id, event_id=event.id, guest_id=guest.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if guest.status != 'confirmed' %}<button name="status" value="confirmed">Подтвердить</button>{% endif %}
+        {% if guest.status != 'declined' %}<button class="secondary" name="status" value="declined">Отклонить</button>{% endif %}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}
