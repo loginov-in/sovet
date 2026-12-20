@@ -2,6 +2,7 @@
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0}
 [hidden]{display:none!important}
+.school-pc-only{display:none}
 h1,h2,h3,p{overflow-wrap:anywhere}
 .school-page{max-width:1200px;margin-inline:auto}
 .school-section{max-width:1020px;margin-inline:auto;padding:clamp(28px,6vw,68px) clamp(14px,4vw,40px) 0}

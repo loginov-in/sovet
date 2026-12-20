@@ -120,7 +120,7 @@ with sync_playwright() as p:
             const r = (el) => el.getBoundingClientRect().toJSON();
             const hero = stage.closest('header');
             return { stage:r(stage), title:r(hero.querySelector('h1')),
-                     links:r(hero.querySelector('nav')),
+                     links:r([...hero.querySelectorAll("nav")].find(nav => nav.getClientRects().length)),
                      cards:[...stage.children].map(r) };
         }""")
         stage, title, links = [geometry[key] for key in ("stage", "title", "links")]
