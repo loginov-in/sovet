@@ -158,3 +158,28 @@ def test_team_tabs_and_invitation_status(setup):
         db.session.commit()
     assert "Просрочено" in owner.get(path + "?tab=invites").text
     assert 'value="admin"' not in login(app, "admin").get(path + "?tab=invites").text
+
+
+def test_recovery_panel_respects_roles_and_organizations(setup):
+    app, org, other, ids = setup
+    anon = app.test_client()
+    for name in ("owner", "admin", "member", "guest"):
+        assert post(anon, "/account/recovery", "/account/recovery",
+                    login=f"{name}@example.com").status_code == 303
+    path = f"/workspace/{org}/members?tab=recovery"
+    assert anon.get(path).status_code == 302
+    assert login(app, "member").get(path).status_code == 403
+    admin = login(app, "admin")
+    result = admin.get(path)
+    assert result.status_code == 200 and result.headers["Cache-Control"] == "no-store"
+    assert "member@example.com" in result.text
+    for private_login in ("owner@example.com", "admin@example.com", "guest@example.com"):
+        assert f"<p>{private_login}</p>" not in result.text
+    assert admin.get(f"/workspace/{other}/members?tab=recovery").status_code == 404
+    owner = login(app, "owner")
+    assert "admin@example.com" in owner.get(path).text
+    with app.app_context():
+        db.session.add(Membership(user_id=ids[2], organization_id=other, role="member"))
+        db.session.commit()
+    assert "member@example.com" not in owner.get(path).text
+    assert "member@example.com" not in login(app, "guest").get(f"/workspace/{other}/members?tab=recovery").text

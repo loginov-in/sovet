@@ -8,7 +8,7 @@
 <form method="post" class="identity-form" data-identity-submit>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label for="login">Логин</label><input id="login" name="login" type="text" autocomplete="username" maxlength="254" placeholder="Введите логин" required>
-<div class="identity-label"><label for="password">Пароль</label><a href="{{ url_for('account_code', purpose='reset') }}">Забыли пароль?</a></div>
+<div class="identity-label"><label for="password">Пароль</label><a href="{{ url_for('request_password_reset') }}">Забыли пароль?</a></div>
 <div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="Введите пароль" required><button class="password-toggle" type="button" data-password-toggle="password" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div>
 <button type="submit">Продолжить</button>
 </form>

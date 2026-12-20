@@ -92,3 +92,4 @@ jobs:
           flask --app app:create_app create-organization --name 'Browser test school' --slug browser-test --owner-login browser-user
           gunicorn --bind 127.0.0.1:8000 'app:create_app()' &
           python tests/browser_smoke.py
+          python tests/browser_recovery.py
