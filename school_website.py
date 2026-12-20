@@ -34,7 +34,7 @@ FIELDS = {
     "team": (("name", 100), ("role", 100), ("url", 900), ("kind", 5)),
     "social": (("label", 60), ("url", 900)),
 }
-LIMITS = {"media": 2, "buttons": 4, "news": 8, "team": 12, "social": 6}
+LIMITS = {"media": 2, "buttons": 4, "news": 8, "team": 20, "social": 6}
 TEXTS = {
     "headline": ("Пространство ученических решений.", 120),
     "idea_title": ("Есть идея, как сделать школу ещё лучше?", 120),

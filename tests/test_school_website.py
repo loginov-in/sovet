@@ -202,3 +202,35 @@ def test_school_upload_limits_match_editor_and_enforce_exact_boundary(setup, mon
             response = owner.post(f"/api/{kind}/upload/", headers=headers,
                                   data={"organization_id": org, "file": (io.BytesIO(data), name)})
             assert response.status_code == expected
+
+
+def test_school_website_team_limit_is_twenty(setup):
+    app, (org, _, _) = setup
+    owner = login(app, "owner")
+    editor = f"/workspace/{org}/website"
+    public = "/website/school/a"
+
+    def team(size):
+        return {
+            "team.name": [f"Участник {index:02}" for index in range(1, size + 1)],
+            "team.role": ["Участник ШУС"] * size,
+            "team.kind": ["photo"] * size,
+            "team.url": [""] * size,
+        }
+
+    page = owner.get(editor).text
+    assert 'data-sw-list data-limit="20"' in page
+    preview = post(owner, editor + "/preview", **fields(**team(20)))
+    assert preview.status_code == 200
+    assert preview.text.count("<article data-school-member") == 20
+    assert post(owner, editor, **fields(action="publish", **team(20))).status_code == 303
+    site = app.test_client()
+    published = site.get(public)
+    assert published.status_code == 200
+    assert published.text.count("<article data-school-member") == 20
+    assert "Участник 20" in published.text
+    saved_revision = revision(app, org)
+    over_limit = fields(action="publish", revision=saved_revision, **team(21))
+    assert post(owner, editor, **over_limit).status_code == 400
+    assert revision(app, org) == saved_revision
+    assert site.get(public).text.count("<article data-school-member") == 20
