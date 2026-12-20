@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ organization.name }} · Сайт ШУС</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='school_website.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='school_website_desktop.css') }}" media="(min-width: 880px)">
 <script defer src="{{ url_for('static', filename='school_website.js') }}"></script>
 </head>
 {% macro media(item, alt='', lazy=true) %}
@@ -14,22 +15,42 @@
 {% if preview and not item.url.startswith('#') %}<span class="{{ class }}">{{ item.label }}</span>
 {% else %}<a class="{{ class }}" href="{{ item.url }}" rel="noopener noreferrer">{{ item.label }}</a>{% endif %}
 {% endmacro %}
+{% macro brand_symbol() %}
+<svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12V4h13M3 16v12h16M21 4h11v13M24 20h10v10H24z"/></svg>
+{% endmacro %}
 <body>
 <a href="#idea" class="school-skip">Перейти к содержанию</a>
+<header class="school-pc-only school-pc-header">
+  <a href="#top" class="school-pc-wordmark">{{ brand_symbol() }}<span>{{ organization.name }}</span></a>
+  <nav aria-label="Разделы сайта">
+    <a href="#idea">Идеи</a><a href="#news">Что мы делаем</a><a href="#team">Команда</a>
+  </nav>
+  {% if preview %}<span class="school-pc-login">Войти в SOVET</span>
+  {% else %}<a href="{{ url_for('login') }}" class="school-pc-login">Войти в SOVET</a>{% endif %}
+</header>
 <main class="school-page">
 <header class="school-hero" id="top">
  <div class="school-hero-inner">
-  <p class="school-brand"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12V4h13M3 16v12h16M21 4h11v13M24 20h10v10H24z"/></svg><span>{{ organization.name }}</span></p>
-  <div class="school-hero-copy"><h1>{{ content.headline }}</h1>
+  <p class="school-brand">{{ brand_symbol() }}<span>{{ organization.name }}</span></p>
+  <div class="school-hero-copy{% if not content.media %} school-hero-copy-empty{% endif %}">
+  <p class="school-pc-only school-pc-eyebrow">Ученический совет</p>
+  <h1>{{ content.headline }}</h1>
+  <p class="school-pc-only school-pc-intro">Предлагаем идеи и делаем школьную жизнь интереснее.</p>
   {% if content.media %}<div class="school-hero-media{% if content.media|length == 1 %} school-hero-single{% endif %}">
   {% for item in content.media %}<div class="school-hero-image">{{ media(item,item.alt,false) }}</div>{% endfor %}
   </div>{% else %}<div class="school-hero-placeholder" aria-hidden="true"></div>{% endif %}
   {% if content.buttons %}<nav class="school-hero-links" aria-label="Быстрые ссылки">
   {% for item in content.buttons %}{{ link(item,'school-button school-button-primary' if loop.last else 'school-button school-button-outline') }}{% endfor %}
+  </nav>
+  <nav class="school-pc-only school-pc-hero-links" aria-label="Быстрые ссылки">
+    {% for item in content.buttons[-1:] + content.buttons[:-1] %}
+      {{ link(item,'school-button school-button-primary' if loop.first else 'school-button school-button-outline') }}
+    {% endfor %}
   </nav>{% endif %}</div>
  </div>
 </header>
 <section class="school-section" id="idea"><h2>{{ content.idea_title }}</h2>
+ <p class="school-pc-only school-pc-idea-intro">Расскажи, что можно изменить в школе и как.</p>
  {% set can_submit = organization.public_ideas_enabled and not preview %}
  <form method="post" action="{{ url_for('public_idea_form', slug=organization.slug) }}" class="school-idea-form">
   {% if can_submit %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
@@ -38,7 +59,7 @@
   <p>Не указывайте имена, контакты и другие личные данные.</p>
   <button class="school-button school-button-primary" type="submit"{% if not can_submit %} disabled{% endif %}>Отправить</button>
  </form>
- {% if not organization.public_ideas_enabled %}<p>Сейчас приём идей закрыт.</p>{% endif %}
+ {% if not organization.public_ideas_enabled %}<p class="school-idea-closed">Сейчас приём идей закрыт.</p>{% endif %}
 </section>
 <section class="school-section" id="news"><h2>{{ content.news_title }}</h2><p>{{ content.news_intro }}</p>
  <div hidden data-school-filters class="school-filters" role="group" aria-label="Рубрики">
@@ -77,7 +98,8 @@
  {% endif %}
 {% else %}<p>Состав команды пока не опубликован.</p>{% endif %}
 </section>
-<footer class="school-footer" id="footer"><span aria-hidden="true">♥</span><p>{{ content.footer }}</p>
+<footer class="school-footer" id="footer"><span class="school-footer-heart" aria-hidden="true">♥</span>
+ <span class="school-pc-only school-pc-footer-symbol">{{ brand_symbol() }}</span><p>{{ content.footer }}</p>
  {% if content.social %}<nav aria-label="Социальные сети">{% for item in content.social %}{{ link(item) }}{% endfor %}</nav>{% endif %}
 </footer>
 </main>

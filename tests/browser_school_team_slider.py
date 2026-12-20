@@ -15,7 +15,7 @@ from school_website import default_site
 app = create_app()
 with app.app_context():
     for slug, count in (("test-gallery", 5), ("test-gallery-single", 1), ("test-gallery-empty", 0)):
-        org = Organization(slug=slug, name="Тестовая школа")
+        org = Organization(slug=slug, name="Тестовая школа", public_ideas_enabled=True)
         db.session.add(org)
         db.session.flush()
         content = default_site()
@@ -28,6 +28,14 @@ with app.app_context():
             db.session.add(asset)
             content["team"].append({"name": f"Тестовый участник {index + 1}", "role": f"Должность {index + 1}",
                                     "url": f"/website/school/{slug}/media/{asset.id}.webp", "kind": "photo"})
+        if count >= 4:
+            for i in range(2):
+                content["media"].append({"url": content["team"][i]["url"], "kind": "photo", "alt": "Тестовая обложка"})
+            for i, category in enumerate(("Медиа", "IT", "Спорт", "Школа")):
+                content["news"].append({"title": f"Тестовая публикация {i + 1}", "category": category,
+                                        "url": content["team"][i]["url"], "kind": "photo",
+                                        "alt": "Тестовое фото", "link": ""})
+            content["social"] = [{"label": name, "url": "https://example.org/"} for name in ("Telegram", "MAX", "VK")]
         db.session.add(SchoolWebsite(organization_id=org.id, draft=content, published=content, revision="slider-test"))
     db.session.commit()
 """
@@ -45,6 +53,11 @@ with sync_playwright() as p:
     for width in (320, 390, 430):
         phone.set_viewport_size({"width": width, "height": 844})
         assert phone.goto(gallery).status == 200
+        expect(phone.get_by_role("navigation", name="Разделы сайта")).to_be_hidden()
+        expect(phone.locator(".school-pc-intro")).to_be_hidden()
+        mobile_ctas = phone.get_by_role("navigation", name="Быстрые ссылки").get_by_role("link")
+        assert mobile_ctas.all_text_contents() == ["Состав ШУС", "Стать участником"]
+        assert phone.locator("#idea").evaluate("(el) => getComputedStyle(el).display") != "grid"
         phone.locator("#team").scroll_into_view_if_needed()
         expect(position).to_have_text("1 из 5")
         geometry = track.evaluate("""(el) => {
@@ -95,4 +108,28 @@ with sync_playwright() as p:
     expect(desktop.locator("[data-school-team-position]")).to_have_text("1–4 из 5")
     desktop.get_by_role("button", name="Следующий участник").click()
     expect(desktop.locator("[data-school-team-position]")).to_have_text("2–5 из 5")
+
+    for width in (900, 1024, 1280, 1440, 1920):
+        desktop.set_viewport_size({"width": width, "height": 900})
+        assert desktop.goto(gallery).status == 200
+        expect(desktop.get_by_role("navigation", name="Разделы сайта")).to_be_visible()
+        expect(desktop.get_by_role("link", name="Войти в SOVET")).to_have_attribute("href", "/login")
+        ctas = desktop.get_by_role("navigation", name="Быстрые ссылки").get_by_role("link")
+        assert ctas.all_text_contents() == ["Стать участником", "Состав ШУС"]
+        assert abs(ctas.first.bounding_box()["y"] - ctas.last.bounding_box()["y"]) <= 1
+        assert desktop.locator("#idea").evaluate("(el) => getComputedStyle(el).display") == "grid"
+        title = desktop.locator("#idea h2").bounding_box()
+        form = desktop.locator("#idea form").bounding_box()
+        assert title["x"] + title["width"] < form["x"]
+        cards = desktop.locator("#news article")
+        expect(cards).to_have_count(4)
+        positions = [card.bounding_box() for card in cards.all()]
+        assert len({round(p["y"]) for p in positions[:3]}) == 1
+        assert positions[3]["y"] > positions[0]["y"]
+        assert desktop.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    desktop.get_by_role("navigation", name="Разделы сайта").get_by_role("link", name="Что мы делаем").click()
+    desktop.wait_for_url("**/test-gallery#news")
+    desktop.get_by_role("button", name="IT", exact=True).click()
+    expect(desktop.locator("#news article:visible")).to_have_count(1)
     browser.close()
