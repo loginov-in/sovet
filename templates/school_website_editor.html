@@ -47,7 +47,7 @@
       aria-label="{{ 'Загрузить фото участника' if section == 'team' else 'Загрузить фото или видео' }}"
       accept="image/jpeg,image/png,image/webp,image/avif,image/gif{% if section != 'team' %},video/mp4,video/webm{% endif %}">
   </label>
-  <p class="sw-help">Фото до 8 МБ{% if section != 'team' %} · видео MP4/WebM до 25 МБ{% endif %}.</p>
+  <p class="sw-help">Фото до {{ media_upload_limits['photo'] // (1024 * 1024) }} МБ{% if section != 'team' %} · видео MP4/WebM до {{ media_upload_limits['video'] // (1024 * 1024) }} МБ{% endif %}.</p>
   </div>
   <p role="status" data-sw-media-status></p>
   </div>
@@ -75,7 +75,7 @@
 {% set messages = {'save':'Черновик сохранён.', 'publish':'Сайт опубликован.', 'unpublish':'Сайт снят с публикации. Черновик сохранён.', 'delete':'Сайт удалён. Организация и её данные не изменены.'} %}
 {% set changed = request.args.get('saved') %}
 {% set sections = [('cover','Обложка'), ('ideas','Идеи'), ('news','Публикации'), ('team','Команда ШУС'), ('footer','Подвал')] %}
-<section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}" data-upload-photo="{{ url_for('school_media_upload', kind='photo') }}" data-upload-video="{{ url_for('school_media_upload', kind='video') }}">
+<section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-upload-photo-limit="{{ media_upload_limits['photo'] }}" data-upload-video-limit="{{ media_upload_limits['video'] }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}" data-upload-photo="{{ url_for('school_media_upload', kind='photo') }}" data-upload-video="{{ url_for('school_media_upload', kind='video') }}">
 <header class="sw-header"><div><p class="sw-kicker">САЙТ ШКОЛЫ</p><h1>Редактор сайта</h1>
 <p class="sw-meta"><span class="sw-status">{{ 'Опубликован' if site and site.published else 'Черновик' }}</span><span data-sw-dirty hidden>Есть несохранённые изменения</span></p>
 {% if site and site.published %}<a href="{{ url_for('school_website', slug=organization.slug) }}" target="_blank" rel="noopener noreferrer">Открыть опубликованный сайт</a>{% endif %}
