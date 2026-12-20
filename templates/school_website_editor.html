@@ -24,6 +24,12 @@
   {% else %}<label>Тип медиа<select name="{{ section }}.kind" data-sw-kind><option value="photo">Фото</option><option value="video"{% if item.kind|default('') == 'video' %} selected{% endif %}>Видео</option></select></label>
   {{ field(section ~ '.alt', 'Описание фотографии', item.alt, 160) }}{% endif %}
   <label>{{ 'Ссылка на фото' if section == 'team' else 'Прямая ссылка на медиа' }}<input name="{{ section }}.url" value="{{ item.url|default('') }}" maxlength="900" placeholder="https://…" data-sw-media{% if section == 'media' %} required{% endif %}></label>
+  <label class="sw-upload">Или загрузить файл
+    <input type="file" class="sw-file" data-sw-file
+      aria-label="{{ 'Загрузить фото участника' if section == 'team' else 'Загрузить фото или видео' }}"
+      accept="image/jpeg,image/png,image/webp,image/avif,image/gif{% if section != 'team' %},video/mp4,video/webm{% endif %}">
+  </label>
+  <p>Фото до 8 МБ · {% if section == 'team' %}JPG, PNG, WebP, AVIF, GIF{% else %}видео MP4/WebM до 25 МБ{% endif %}.</p>
   <button type="button" class="secondary" data-sw-check>Проверить ссылку</button>
   <p role="status" data-sw-media-status></p>
 {% endif %}
@@ -46,7 +52,7 @@
 <script defer src="{{ url_for('static', filename='school_editor.js') }}"></script>
 {% set messages = {'save':'Черновик сохранён.', 'publish':'Сайт опубликован.', 'unpublish':'Сайт снят с публикации. Черновик сохранён.', 'delete':'Сайт удалён. Организация и её данные не изменены.'} %}
 {% set changed = request.args.get('saved') %}
-<section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}">
+<section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}" data-upload-photo="{{ url_for('school_media_upload', kind='photo') }}" data-upload-video="{{ url_for('school_media_upload', kind='video') }}">
 <header class="sw-header"><div><p class="sw-kicker">САЙТ ШКОЛЫ</p><h1>Редактор сайта</h1>
 <p><code>{{ url_for('school_website', slug=organization.slug) }}</code> <span class="sw-status">{{ 'Опубликован' if site and site.published else 'Черновик' }}</span></p>
 {% if site and site.published %}<a href="{{ url_for('school_website', slug=organization.slug) }}" target="_blank" rel="noopener noreferrer">Открыть опубликованный сайт</a>{% endif %}

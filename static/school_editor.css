@@ -25,3 +25,5 @@
 .sw-notice{padding:12px;border:1px solid var(--line,#d7d7df);border-radius:9px}
 .sw-danger{margin-top:14px}
 @media(max-width:1040px){.sw-grid{grid-template-columns:minmax(0,1fr)}.sw-preview{position:static}}
+.sw-row input.sw-file{border:1px dashed var(--line,#aaa);border-radius:9px;padding:8px;font-weight:400}
+.sw-row input.sw-file::file-selector-button{font:inherit;padding:5px 10px;margin-right:8px;cursor:pointer}

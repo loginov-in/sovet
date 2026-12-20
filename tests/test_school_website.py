@@ -99,3 +99,78 @@ def test_school_media_scope_and_safe_urls(setup):
         assert r.status_code == 400
     assert "https://assets.example.com" in owner.get(path + "/preview").headers["Content-Security-Policy"]
     assert "bad;unsafe" not in owner.get(path + "/preview").headers["Content-Security-Policy"]
+
+
+def test_uploads_are_private_until_published_and_removed_with_site(setup):
+    import io
+    from datetime import timedelta
+    from PIL import Image, PngImagePlugin
+    from models import SchoolWebsiteAsset, utcnow
+    from school_media_fixtures import MP4, WEBM
+    app, (org, other, _) = setup
+    owner, member, outsider = [login(app, x) for x in ("owner", "member", "outside")]
+    visitor = app.test_client()
+    editor = f"/workspace/{org}/website"
+    public = "/website/school/a"
+    png = io.BytesIO()
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("private_note", "not preserved")
+    Image.new("RGB", (30, 20), "purple").save(png, format="PNG", pnginfo=meta)
+    png = png.getvalue()
+
+    def upload(client, name, blob, instance=org, kind="photo", csrf=True):
+        return client.post(f"/api/{kind}/upload/", data={"organization_id": instance, "file": (io.BytesIO(blob), name)},
+                           headers={"X-CSRFToken": token(client, "/workspace")} if csrf else {})
+    assert upload(owner, "portrait.png", png, csrf=False).status_code == 400
+    assert upload(member, "portrait.png", png).status_code == 403
+    assert upload(outsider, "portrait.png", png).status_code == 404
+    assert upload(owner, "portrait.png", png, instance=other).status_code == 404
+    assert upload(owner, "not-image.png", b"not a photo").status_code == 400
+    assert upload(owner, "not-video.mp4", png, kind="video").status_code == 400
+    picture = upload(owner, "portrait.png", png)
+    video = upload(owner, "event.webm", WEBM, kind="video")
+    clip = upload(owner, "event.mp4", MP4, kind="video")
+    assert picture.status_code == video.status_code == clip.status_code == 201
+    photo_url, video_url, clip_url = [res.json["url"] for res in (picture, video, clip)]
+    assert visitor.get(photo_url).status_code == 404
+    assert visitor.get(video_url).status_code == 404
+    assert member.get(photo_url).status_code == 404
+    assert outsider.get(photo_url).status_code == 404
+    stored = owner.get(photo_url)
+    assert stored.content_type == "image/webp"
+    assert stored.headers["Cache-Control"] == "no-store"
+    with Image.open(io.BytesIO(stored.data)) as image:
+        assert image.size == (30, 20)
+        assert "private_note" not in image.info
+    assert owner.get(clip_url).content_type == "video/mp4"
+
+    draft = {"team.name": ["Тестовый участник"], "team.role": ["Редактор"],
+             "team.kind": ["photo"], "team.url": [photo_url],
+             "media.kind": ["video"], "media.url": [video_url], "media.alt": ["Тестовый ролик"]}
+    assert post(outsider, f"/workspace/{other}/website", **fields(action="publish", **draft)).status_code == 400
+    assert post(owner, editor, **fields(action="save", **draft)).status_code == 303
+    assert photo_url in owner.get(editor + "/preview").text
+    assert visitor.get(photo_url).status_code == 404
+    assert post(owner, editor, **fields(action="publish", revision=revision(app, org), **draft)).status_code == 303
+    assert photo_url in visitor.get(public).text
+    assert visitor.get(photo_url).status_code == 200
+    assert visitor.get(clip_url).status_code == 404
+    assert visitor.get(photo_url.replace("/a/", "/b/")).status_code == 404
+    part = visitor.get(video_url, headers={"Range": "bytes=0-15"})
+    assert part.status_code == 206
+    assert part.content_type == "video/webm" and part.data == WEBM[:16]
+
+    with app.app_context():
+        for asset in db.session.scalars(select(SchoolWebsiteAsset)).all():
+            asset.created_at = utcnow() - timedelta(days=3)
+        db.session.commit()
+    assert upload(owner, "again.png", png).status_code == 201
+    assert owner.get(clip_url).status_code == 404
+    assert visitor.get(video_url).status_code == 200
+    assert post(owner, editor, action="unpublish", revision=revision(app, org)).status_code == 303
+    assert visitor.get(photo_url).status_code == 404
+    assert owner.get(photo_url).status_code == 200
+    assert post(owner, editor, action="delete", confirm="a", revision=revision(app, org)).status_code == 303
+    assert owner.get(photo_url).status_code == 404
+    with app.app_context():
+        assert not db.session.scalars(select(SchoolWebsiteAsset)).all()

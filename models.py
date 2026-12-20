@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import db
 from flask_login import UserMixin
+from sqlalchemy.orm import deferred
 
 
 def utcnow():
@@ -411,3 +412,14 @@ class SchoolWebsite(db.Model):
     draft = db.Column(db.JSON, nullable=False)
     published = db.Column(db.JSON, nullable=True)
     revision = db.Column(db.String(32), nullable=False)
+
+
+class SchoolWebsiteAsset(db.Model):
+    __tablename__ = "school_website_assets"
+    id = db.Column(db.String(32), primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = db.Column(db.String(5), nullable=False)
+    mime = db.Column(db.String(24), nullable=False)
+    size = db.Column(db.Integer, nullable=False)
+    data = deferred(db.Column(db.LargeBinary, nullable=False))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)

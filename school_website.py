@@ -1,14 +1,20 @@
 """Organization-scoped school websites and allowlisted media URL registration."""
+import io
 import re
 import secrets
+import warnings
+from datetime import timedelta
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, g, jsonify, make_response, redirect, render_template, request, url_for
-from sqlalchemy import select
+from flask import abort, current_app, g, jsonify, make_response, redirect, render_template, request, send_file, url_for
+from flask_login import current_user
+from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy import delete, func, select
 
+from account import allow_attempt
 from app import db
 from audit import record
-from models import Organization, SchoolWebsite
+from models import Membership, Organization, SchoolWebsite, SchoolWebsiteAsset, utcnow
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -16,6 +22,11 @@ CATEGORIES = ("Медиа", "IT", "Спорт", "Школа")
 HOSTNAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}\Z")
 MEDIA_EXTENSIONS = {"photo": (".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"),
                     "video": (".mp4", ".webm")}
+MEDIA_UPLOAD_LIMITS = {"photo": 8 * 1024 * 1024, "video": 25 * 1024 * 1024}
+MEDIA_STORAGE_LIMIT = 128 * 1024 * 1024
+MEDIA_ASSET_LIMIT = 200
+MEDIA_EXT_BY_TYPE = {"image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm"}
+ASSET_PATH = re.compile(r"/website/school/([a-z0-9-]+)/media/([a-f0-9]{32})\.(webp|mp4|webm)\Z")
 FIELDS = {
     "media": (("url", 900), ("kind", 5), ("alt", 160)),
     "buttons": (("label", 60), ("url", 900)),
@@ -73,10 +84,88 @@ def link_url(value):
     return value
 
 
-def media_url(value, kind):
+def stored_path(asset, slug):
+    return url_for("school_media_file", slug=slug, asset_id=asset.id, extension=MEDIA_EXT_BY_TYPE[asset.mime])
+
+
+def referenced_assets(content, org):
+    if not content:
+        return set()
+    return {match[2] for name in ("media", "news", "team") for item in content.get(name, [])
+            if (match := ASSET_PATH.fullmatch(item.get("url", ""))) and match[1] == org.slug}
+
+
+def prune_pending_assets(org):
+    site = db.session.get(SchoolWebsite, org.id)
+    used = (referenced_assets(site.draft, org) | referenced_assets(site.published, org)) if site else set()
+    predicate = [SchoolWebsiteAsset.organization_id == org.id,
+                 SchoolWebsiteAsset.created_at < utcnow() - timedelta(hours=48)]
+    if used:
+        predicate.append(SchoolWebsiteAsset.id.notin_(used))
+    db.session.execute(delete(SchoolWebsiteAsset).where(*predicate))
+
+
+def prepare_photo(data):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP", "AVIF", "GIF")) as img:
+                if img.width * img.height > 24_000_000 or getattr(img, "is_animated", False):
+                    raise ValueError("Загрузите одно фото размером до 24 мегапикселей.")
+                image = ImageOps.exif_transpose(img).convert("RGBA")
+                image.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
+                image.info.clear()
+                out = io.BytesIO()
+                image.save(out, format="WEBP", quality=86)
+                return out.getvalue(), "image/webp"
+    except (OSError, SyntaxError, UnidentifiedImageError, Image.DecompressionBombError,
+            Image.DecompressionBombWarning) as exc:
+        raise ValueError("Это не поддерживаемое изображение. Выберите JPG, PNG, WebP, AVIF или GIF.") from exc
+
+
+def video_mime(data):
+    # Verify the container structure, not the user-supplied MIME type, without decoding media.
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        # EBML header contains the exact WebM DocType and is followed by a Segment.
+        first = data[4:5]
+        size_width = next((i for i in range(1, 5) if first and first[0] & (1 << (8 - i))), 0)
+        if size_width and len(data) >= 4 + size_width:
+            end = 4 + size_width + (int.from_bytes(data[4:4 + size_width], "big") & ((1 << (7 * size_width)) - 1))
+            if end <= 4096 and b"\x42\x82\x84webm" in data[4 + size_width:end] and data[end:end + 4] == b"\x18\x53\x80\x67":
+                return "video/webm"
+    elif data[4:8] == b"ftyp":
+        offset, kinds = 0, set()
+        for _ in range(4096):
+            if offset == len(data):
+                if {b"ftyp", b"moov", b"mdat"} <= kinds:
+                    return "video/mp4"
+                break
+            if offset + 8 > len(data):
+                break
+            size = int.from_bytes(data[offset:offset + 4], "big")
+            tag = data[offset + 4:offset + 8]
+            if size < 8 or offset + size > len(data) or (tag in {b"moov", b"mdat"} and size == 8):
+                break
+            if offset == 0:
+                if not 16 <= size <= 1024 or size % 4:
+                    break
+                brands = [data[i:i + 4] for i in range(8, size, 4) if i != 12]
+                if not any(b in {b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1"} for b in brands):
+                    break
+            kinds.add(tag)
+            offset += size
+    raise ValueError("Загрузите видео в формате MP4 или WebM. Для iPhone подойдёт экспорт в MP4.")
+
+
+def media_url(value, kind, org=None):
     parts = split_url(value)
     if kind not in MEDIA_EXTENSIONS or not parts.path.lower().endswith(MEDIA_EXTENSIONS[kind]):
         raise ValueError("Нужна прямая ссылка на изображение или на видео MP4/WebM.")
+    if match := ASSET_PATH.fullmatch(value):
+        asset = db.session.get(SchoolWebsiteAsset, match[2]) if org and match[1] == org.slug else None
+        if not asset or asset.organization_id != org.id or asset.kind != kind or MEDIA_EXT_BY_TYPE[asset.mime] != match[3]:
+            raise ValueError("Этот файл недоступен для сайта вашей организации.")
+        return value
     local = not parts.scheme and not parts.netloc and re.fullmatch(
         r"/static/school-media/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+", parts.path)
     if not local and https_host(parts) not in media_hosts():
@@ -84,7 +173,7 @@ def media_url(value, kind):
     return value
 
 
-def normalize(form):
+def normalize(form, org=None):
     result = {}
     for key, (_, limit) in TEXTS.items():
         value = form.get(key, "").strip()
@@ -105,7 +194,7 @@ def normalize(form):
                     raise ValueError("Укажите подпись ссылки.")
                 row["url"] = link_url(row["url"])
             if section in {"media", "news", "team"} and row["url"]:
-                row["url"] = media_url(row["url"], row["kind"])
+                row["url"] = media_url(row["url"], row["kind"], org)
                 if section == "team" and row["kind"] != "photo":
                     raise ValueError("В карточку участника можно добавить только фото.")
                 if section != "team" and row["kind"] == "photo" and not row["alt"]:
@@ -162,7 +251,7 @@ def init_school_website(app):
         site = db.session.get(SchoolWebsite, organization_id)
         if request.method == "POST":
             try:
-                content = normalize(request.form)
+                content = normalize(request.form, g.organization)
             except ValueError as exc:
                 response = make_response(render_template("school_website_preview_error.html", error=str(exc)), 400)
                 response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -207,13 +296,14 @@ def init_school_website(app):
                     abort(403)
                 if request.form.get("confirm") != g.organization.slug:
                     abort(400)
+                db.session.execute(delete(SchoolWebsiteAsset).where(SchoolWebsiteAsset.organization_id == organization_id))
                 db.session.delete(site)
             else:
                 site.published = None
                 site.revision = secrets.token_hex(16)
         else:
             try:
-                content = normalize(request.form)
+                content = normalize(request.form, g.organization)
             except ValueError as exc:
                 return editor(site, str(exc), 400, request.form)
             if site is None:
@@ -226,6 +316,68 @@ def init_school_website(app):
         record(organization_id, "school_website." + action)
         db.session.commit()
         return redirect(url_for("school_website_editor", organization_id=organization_id, saved=action), code=303)
+
+    @app.post("/api/photo/upload/", defaults={"kind": "photo"})
+    @app.post("/api/video/upload/", defaults={"kind": "video"})
+    def school_media_upload(kind):
+        org_id = request.form.get("organization_id", type=int)
+        if not org_id or "file" not in request.files:
+            return jsonify(error="Выберите файл для загрузки."), 400
+        return school_media_upload_for_org(org_id, kind)
+
+    @organization_required
+    def school_media_upload_for_org(organization_id, kind):
+        require_manager()
+        if not allow_attempt(f"school-upload-{organization_id}", str(current_user.id), 20):
+            return jsonify(error="Слишком много загрузок. Попробуйте позже."), 429
+        limit = MEDIA_UPLOAD_LIMITS[kind]
+        data = request.files["file"].stream.read(limit + 1)
+        if not data or len(data) > limit:
+            return jsonify(error=f"Файл пустой или больше {limit // (1024 * 1024)} МБ."), 413
+        try:
+            raw, mime = prepare_photo(data) if kind == "photo" else (data, video_mime(data))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
+        lock_manager(organization_id)
+        prune_pending_assets(g.organization)
+        total, count = db.session.execute(
+            select(func.coalesce(func.sum(SchoolWebsiteAsset.size), 0), func.count(SchoolWebsiteAsset.id))
+            .where(SchoolWebsiteAsset.organization_id == organization_id)
+        ).one()
+        if total + len(raw) > MEDIA_STORAGE_LIMIT or count >= MEDIA_ASSET_LIMIT:
+            db.session.commit()
+            return jsonify(error="Хранилище сайта заполнено. Уберите ненужное медиа или добавьте ссылку."), 409
+        asset = SchoolWebsiteAsset(id=secrets.token_hex(16), organization_id=organization_id, kind=kind,
+                                   size=len(raw), mime=mime, data=raw)
+        db.session.add(asset)
+        url = stored_path(asset, g.organization.slug)
+        record(organization_id, "school_website.media_upload")
+        db.session.commit()
+        return jsonify(kind=kind, url=url), 201
+
+    @app.get("/website/school/<slug>/media/<asset_id>.<extension>")
+    def school_media_file(slug, asset_id, extension):
+        if not ASSET_PATH.fullmatch(request.path):
+            abort(404)
+        org = db.session.scalar(select(Organization).where(Organization.slug == slug))
+        if not org:
+            abort(404)
+        site = db.session.get(SchoolWebsite, org.id)
+        if not site or asset_id not in referenced_assets(site.published, org):
+            membership = db.session.get(Membership, (current_user.id, org.id)) if current_user.is_authenticated else None
+            if membership is None or membership.role not in {"owner", "admin"}:
+                abort(404)
+        asset = db.session.get(SchoolWebsiteAsset, asset_id)
+        if not asset or asset.organization_id != org.id or MEDIA_EXT_BY_TYPE[asset.mime] != extension:
+            abort(404)
+        mime, data = asset.mime, asset.data
+        db.session.rollback()  # Do not retain a DB transaction while serving the file.
+        response = send_file(io.BytesIO(data), mimetype=mime, conditional=True,
+                             download_name=f"{asset_id}.{extension}", etag=False)
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        return response
 
     @app.post("/api/photo/url/", defaults={"kind": "photo"})
     @app.post("/api/video/url/", defaults={"kind": "video"})
@@ -240,6 +392,6 @@ def init_school_website(app):
     def school_media_for_org(organization_id, kind, raw_url):
         require_manager()
         try:
-            return jsonify(kind=kind, url=media_url(raw_url, kind))
+            return jsonify(kind=kind, url=media_url(raw_url, kind, g.organization))
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
