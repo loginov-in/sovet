@@ -35,9 +35,76 @@ if (schoolEditor) {
       return false;
     }
   }
+  let uploading = 0;
+  function setUploadState(change) {
+    uploading += change;
+    schoolEditor.querySelectorAll('[type="submit"][form="sw-form"]').forEach((button) => {
+      button.disabled = uploading > 0;
+    });
+  }
+  async function uploadRow(row, picker) {
+    const file = picker.files[0];
+    if (!file) return;
+    const status = row.querySelector("[data-sw-media-status]");
+    const selector = row.querySelector("[data-sw-kind]");
+    const input = row.querySelector("[data-sw-media]");
+    const video = /\.(mp4|webm)$/i.test(file.name) || /^video\//.test(file.type);
+    const kind = video ? "video" : "photo";
+    const limit = video ? 25 : 8;
+    if (video && selector.type === "hidden") {
+      status.textContent = "Для карточки участника выберите фотографию.";
+      picker.value = "";
+      return;
+    }
+    if (!file.size || file.size > limit * 1024 * 1024) {
+      status.textContent = `Файл пустой или больше ${limit} МБ.`;
+      picker.value = "";
+      return;
+    }
+    setUploadState(1);
+    picker.disabled = true;
+    selector.disabled = true;
+    input.readOnly = true;
+    status.textContent = "Загружаю файл…";
+    try {
+      const data = new FormData();
+      data.append("organization_id", schoolEditor.dataset.org);
+      data.append("file", file);
+      const res = await fetch(video ? schoolEditor.dataset.uploadVideo : schoolEditor.dataset.uploadPhoto, {
+        method: "POST", redirect: "error", headers: {"X-CSRFToken": token.value}, body: data
+      });
+      if (res.status === 413) {
+        status.textContent = "Файл больше допустимого размера.";
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok) {
+        status.textContent = json.error || "Не удалось загрузить файл.";
+        return;
+      }
+      selector.value = json.kind;
+      input.value = json.url;
+      status.textContent = "Файл загружен. Сохраните черновик, чтобы прикрепить его к странице.";
+    } catch {
+      status.textContent = "Не удалось загрузить файл. Проверьте подключение и попробуйте ещё раз.";
+    } finally {
+      setUploadState(-1);
+      selector.disabled = false;
+      picker.disabled = false;
+      picker.value = "";
+      input.readOnly = false;
+    }
+  }
   schoolEditor.querySelectorAll("[data-sw-list]").forEach(sync);
   const panelForm = schoolEditor.querySelector("#sw-form");
+  panelForm.addEventListener("submit", (event) => {
+    if (uploading > 0) event.preventDefault();
+  });
   panelForm.addEventListener("change", (event) => {
+    if (event.target.matches("[data-sw-file]")) {
+      uploadRow(event.target.closest("[data-sw-row]"), event.target);
+      return;
+    }
     if (event.target.matches("[data-sw-media], [data-sw-kind]")) {
       const row = event.target.closest("[data-sw-row]");
       if (row.querySelector("[data-sw-media]").value.trim()) resolveRow(row);
@@ -53,6 +120,7 @@ if (schoolEditor) {
     if (!button) return;
     const list = button.closest("[data-sw-list]");
     const row = button.closest("[data-sw-row]");
+    if (row?.querySelector("[data-sw-file]:disabled")) return;
     if (button.hasAttribute("data-sw-add")) {
       const rows = list.querySelector("[data-sw-rows]");
       if (rows.children.length >= Number(list.dataset.limit)) return;

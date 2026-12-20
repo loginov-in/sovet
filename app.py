@@ -61,6 +61,10 @@ def create_app(config=None):
     from account import init_account
     @app.before_request
     def upload_limit():
+        if request.endpoint == "school_media_upload":
+            from school_website import MEDIA_UPLOAD_LIMITS
+            request.max_content_length = MEDIA_UPLOAD_LIMITS[request.view_args["kind"]] + 65536
+            request.max_form_parts = 6
         if request.endpoint in ('upload_avatar', 'upload_organization_logo'):
             request.max_content_length = 14 * 1024 * 1024 + 65536
         if request.endpoint in ("school_website_editor", "school_website_preview"):
