@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ organization.name }} · Сайт ШУС</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='school_website.css') }}">
+<script defer src="{{ url_for('static', filename='school_website.js') }}"></script>
+</head>
+{% macro media(item, alt='', lazy=true) %}
+{% if item.kind == 'video' %}<video src="{{ item.url }}" controls playsinline preload="metadata" aria-label="{{ alt or 'Видео' }}"></video>
+{% else %}<img src="{{ item.url }}" alt="{{ alt }}" decoding="async"{% if lazy %} loading="lazy"{% endif %}>{% endif %}
+{% endmacro %}
+{% macro link(item, class='') %}
+{% if preview and not item.url.startswith('#') %}<span class="{{ class }}">{{ item.label }}</span>
+{% else %}<a class="{{ class }}" href="{{ item.url }}" rel="noopener noreferrer">{{ item.label }}</a>{% endif %}
+{% endmacro %}
+<body>
+<a href="#idea" class="school-skip">Перейти к содержанию</a>
+<main class="school-page">
+<header class="school-hero" id="top">
+ <div class="school-hero-inner">
+  <p class="school-brand"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12V4h13M3 16v12h16M21 4h11v13M24 20h10v10H24z"/></svg><span>{{ organization.name }}</span></p>
+  <div class="school-hero-copy"><h1>{{ content.headline }}</h1>
+  {% if content.media %}<div class="school-hero-media{% if content.media|length == 1 %} school-hero-single{% endif %}">
+  {% for item in content.media %}<div class="school-hero-image">{{ media(item,item.alt,false) }}</div>{% endfor %}
+  </div>{% else %}<div class="school-hero-placeholder" aria-hidden="true"></div>{% endif %}
+  {% if content.buttons %}<nav class="school-hero-links" aria-label="Быстрые ссылки">
+  {% for item in content.buttons %}{{ link(item,'school-button school-button-primary' if loop.last else 'school-button school-button-outline') }}{% endfor %}
+  </nav>{% endif %}</div>
+ </div>
+</header>
+<section class="school-section" id="idea"><h2>{{ content.idea_title }}</h2>
+ {% set can_submit = organization.public_ideas_enabled and not preview %}
+ <form method="post" action="{{ url_for('public_idea_form', slug=organization.slug) }}" class="school-idea-form">
+  {% if can_submit %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+  <label><span class="school-sr">Название идеи</span><input type="text" name="title" placeholder="Название идеи" maxlength="200" required{% if not can_submit %} disabled{% endif %}></label>
+  <label><span class="school-sr">Описание идеи</span><textarea name="description" placeholder="Я предлагаю" maxlength="3000" required{% if not can_submit %} disabled{% endif %}></textarea></label>
+  <p>Не указывайте имена, контакты и другие личные данные.</p>
+  <button class="school-button school-button-primary" type="submit"{% if not can_submit %} disabled{% endif %}>Отправить</button>
+ </form>
+ {% if not organization.public_ideas_enabled %}<p>Сейчас приём идей закрыт.</p>{% endif %}
+</section>
+<section class="school-section" id="news"><h2>{{ content.news_title }}</h2><p>{{ content.news_intro }}</p>
+ <div hidden data-school-filters class="school-filters" role="group" aria-label="Рубрики">
+ <button type="button" data-school-filter="all" aria-pressed="true">Все</button>
+ {% for category in categories %}<button type="button" data-school-filter="{{ category }}" aria-pressed="false">{{ category }}</button>{% endfor %}</div>
+ <div class="school-news" data-school-news>
+ {% for item in content.news %}
+ <article class="school-news-card" data-category="{{ item.category }}">{% if item.url %}{{ media(item,item.alt) }}{% endif %}
+ <div class="school-news-copy"><p>{{ item.category }}</p><h3>{{ item.title }}</h3>
+ {% if item.link and not preview %}<a href="{{ item.link }}" rel="noopener noreferrer">Читать: {{ item.title }}</a>{% endif %}</div></article>
+ {% endfor %}
+ </div>
+ <p data-school-empty{% if content.news %} hidden{% endif %}>В этой рубрике пока нет публикаций.</p>
+</section>
+<section class="school-section school-team-section" id="team"><h2>{{ content.team_title }}</h2><p>{{ content.team_intro }}</p>
+ <div class="school-team">
+ {% for item in content.team %}<article>
+ {% if item.url %}{{ media(item,item.name) }}{% else %}<div class="school-portrait-placeholder" aria-hidden="true">{{ item.name[:1] }}</div>{% endif %}
+ <h3>{{ item.name }}</h3><p>{{ item.role }}</p>
+ </article>{% else %}<p>Состав команды пока не опубликован.</p>{% endfor %}
+ </div>
+</section>
+<footer class="school-footer" id="footer"><span aria-hidden="true">♥</span><p>{{ content.footer }}</p>
+ {% if content.social %}<nav aria-label="Социальные сети">{% for item in content.social %}{{ link(item) }}{% endfor %}</nav>{% endif %}
+</footer>
+</main>
+</body></html>
