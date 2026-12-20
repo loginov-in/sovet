@@ -14,49 +14,34 @@ if (schoolEditor) {
     const input = row.querySelector("[data-sw-media]");
     const kind = row.querySelector("[data-sw-kind]").value;
     const status = row.querySelector("[data-sw-media-status]");
-    if (!input.value.trim() && !input.required) return true;
+    const submitted = input.value.trim();
+    if (!submitted && !input.required) return true;
     try {
       const response = await fetch(kind === "photo" ? schoolEditor.dataset.photo : schoolEditor.dataset.video, {
         method: "POST", redirect: "error",
         headers: {"Content-Type": "application/json", "X-CSRFToken": token.value},
-        body: JSON.stringify({organization_id: Number(schoolEditor.dataset.org), url: input.value.trim()})
+        body: JSON.stringify({organization_id: Number(schoolEditor.dataset.org), url: submitted})
       });
       const data = await response.json();
+      if (input.value.trim() !== submitted || row.querySelector("[data-sw-kind]").value !== kind) return false;
       if (!response.ok) {
         status.textContent = data.error || "Ссылка не принята.";
         return false;
       }
-      input.value = data.url;
       status.textContent = "Ссылка принята. Проверьте медиа в предпросмотре.";
       return true;
     } catch {
-      status.textContent = "Не удалось проверить ссылку. Обновите страницу или повторите попытку.";
+      if (input.value.trim() === submitted) status.textContent = "Не удалось проверить ссылку. Обновите страницу или повторите попытку.";
       return false;
     }
   }
   schoolEditor.querySelectorAll("[data-sw-list]").forEach(sync);
-  let handoff = false;
   const panelForm = schoolEditor.querySelector("#sw-form");
-  let saving = false;
-  panelForm.addEventListener("submit", async (event) => {
-    if (handoff || event.submitter?.hasAttribute("data-sw-preview")) return;
-    event.preventDefault();
-    if (saving) return;
-    saving = true;
-    const submitter = event.submitter;
-    try {
-      for (const row of panelForm.querySelectorAll("[data-sw-row]")) {
-        if (row.querySelector("[data-sw-media]") && !await resolveRow(row)) {
-          row.closest("details").open = true;
-          row.querySelector("[data-sw-media]").focus();
-          return;
-        }
-      }
-      handoff = true;
-      panelForm.requestSubmit(submitter || undefined);
-    } finally {
-      handoff = false;
-      saving = false;
+  panelForm.addEventListener("change", (event) => {
+    if (event.target.matches("[data-sw-media], [data-sw-kind]")) {
+      const row = event.target.closest("[data-sw-row]");
+      if (row.querySelector("[data-sw-media]").value.trim()) resolveRow(row);
+      else row.querySelector("[data-sw-media-status]").textContent = "";
     }
   });
   panelForm.addEventListener("invalid", (event) => {
