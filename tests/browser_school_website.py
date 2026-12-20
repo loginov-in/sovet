@@ -26,7 +26,9 @@ with sync_playwright() as p:
     owner.get_by_role("button", name="Проверить ссылку").click()
     expect(owner.get_by_text("Ссылка принята.", exact=False)).to_be_visible()
     owner.get_by_label("Ссылка на фото").clear()
-    owner.get_by_role("button", name="Обновить предпросмотр").click()
+    with owner.expect_response(lambda response: response.url.endswith("/website/preview") and response.request.method == "POST") as result:
+        owner.get_by_role("button", name="Обновить предпросмотр").click()
+    assert result.value.status == 200, (result.value.status, result.value.text()[:400])
     frame = owner.frame_locator("iframe[name=school-preview]")
     expect(frame.get_by_role("heading", name="Синтетический участник")).to_be_visible()
     assert frame.locator("main").evaluate("(el) => [...el.children].map(n => n.id)") == ["top", "idea", "news", "team", "footer"]

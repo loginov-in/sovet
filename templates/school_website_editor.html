@@ -74,7 +74,7 @@
 <div class="sw-preview-head"><h2 id="sw-preview-title">Предпросмотр</h2><div class="sw-actions" role="group" aria-label="Ширина предпросмотра"><button type="button" class="secondary" data-sw-width="phone" aria-pressed="true">Телефон</button><button type="button" class="secondary" data-sw-width="desktop" aria-pressed="false">Компьютер</button></div></div>
 <p>От обложки до подвала. Пролистайте страницу, чтобы увидеть все блоки.</p>
 <button type="submit" form="sw-form" formaction="{{ url_for('school_website_preview', organization_id=organization.id) }}" formtarget="school-preview" formmethod="post" class="secondary" data-sw-preview>Обновить предпросмотр</button>
-<iframe class="sw-frame" name="school-preview" title="Предпросмотр страницы школы" sandbox="allow-scripts" src="{{ url_for('school_website_preview', organization_id=organization.id) }}"></iframe>
+<iframe class="sw-frame" name="school-preview" title="Предпросмотр страницы школы" sandbox="allow-same-origin allow-forms" src="{{ url_for('school_website_preview', organization_id=organization.id) }}"></iframe>
 </section>
 </div>
 {% if site %}<details class="sw-panel sw-danger"><summary>Управление публикацией</summary><div class="sw-fields">

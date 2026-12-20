@@ -39,7 +39,7 @@ if (schoolEditor) {
   const panelForm = schoolEditor.querySelector("#sw-form");
   let saving = false;
   panelForm.addEventListener("submit", async (event) => {
-    if (handoff) return;
+    if (handoff || event.submitter?.hasAttribute("data-sw-preview")) return;
     event.preventDefault();
     if (saving) return;
     saving = true;
