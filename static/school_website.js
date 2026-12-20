@@ -82,3 +82,75 @@ if (teamTrack && teamControls) {
   new ResizeObserver(refresh).observe(teamTrack);
   refresh();
 }
+
+const closeSheet = (dialog) => dialog?.close();
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest("[data-sheet-open], [data-sheet-close]");
+  if (!trigger) return;
+  if (trigger.hasAttribute("data-sheet-close")) {
+    closeSheet(trigger.closest("dialog"));
+    return;
+  }
+  const dialog = document.getElementById(trigger.dataset.sheetOpen);
+  if (!dialog?.showModal) return;
+  event.preventDefault();
+  if (!dialog.open) dialog.showModal();
+});
+
+document.querySelectorAll("[data-school-ajax]").forEach((form) => {
+  const isIdea = form.dataset.schoolAjax === "idea";
+  const sheet = isIdea ? document.getElementById("idea-sheet") : form.closest("dialog");
+  const button = form.querySelector("button[type=submit]");
+  const error = form.querySelector("[data-sheet-error]");
+  if (!sheet?.showModal) return; // Keep the standard HTML form for older browsers.
+  let sending = false;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (sending) return;
+    sending = true;
+    error.hidden = true;
+    form.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    const label = button.textContent;
+    button.textContent = "Отправляем…";
+    try {
+      const response = await fetch(form.action, {
+        method: "POST", credentials: "same-origin", headers: {Accept: "application/json"},
+        body: new URLSearchParams(new FormData(form)), redirect: "error",
+      });
+      const payload = response.headers.get("Content-Type")?.includes("application/json")
+        ? await response.json() : null;
+      if (!response.ok || payload?.ok !== true) {
+        const message = response.status === 404
+          ? "Приём закрыт или форма изменилась. Обнови страницу."
+          : payload?.message || payload?.error || "Не удалось отправить. Попробуй ещё раз.";
+        throw new Error(message);
+      }
+      form.reset();
+      if (isIdea) {
+        sheet.showModal();
+      } else {
+        sheet.querySelector("[data-sheet-inputs]").hidden = true;
+        const result = sheet.querySelector("[data-sheet-result]");
+        result.hidden = false;
+        sheet.setAttribute("aria-labelledby", result.querySelector("h2").id);
+      }
+      sheet.querySelector("[data-sheet-result] h2").focus();
+    } catch (err) {
+      error.textContent = err instanceof TypeError ? "Нет связи с сервером. Попробуй ещё раз." : err.message;
+      error.hidden = false;
+    } finally {
+      form.removeAttribute("aria-busy");
+      button.removeAttribute("aria-disabled");
+      button.textContent = label;
+      sending = false;
+    }
+  });
+  if (!isIdea) {
+    // Keep focus and validation messages in the modal until its request completes.
+    sheet.addEventListener("cancel", (event) => { if (sending) event.preventDefault(); });
+    sheet.addEventListener("click", (event) => {
+      if (sending && event.target.closest("[data-sheet-close]")) event.stopPropagation();
+    });
+  }
+});

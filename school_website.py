@@ -6,7 +6,7 @@ import warnings
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, g, jsonify, make_response, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, g, jsonify, make_response, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, func, select
@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, select
 from account import allow_attempt
 from app import db
 from audit import record
-from models import Membership, Organization, SchoolWebsite, SchoolWebsiteAsset, utcnow
+from models import Membership, Organization, SchoolJoinRequest, SchoolWebsite, SchoolWebsiteAsset, utcnow
 from organizations import organization_required
 from permissions import lock_manager
 
@@ -44,6 +44,29 @@ TEXTS = {
     "team_intro": ("Люди, которые развивают школу, реализуют инициативы и воплощают идеи учеников в жизнь.", 240),
     "footer": ("Школьный ученический совет", 120),
 }
+
+
+JOIN_COPY = {
+    "sheet_title": ("Вступление в ШУС", 80),
+    "sheet_intro": ("Оставь контакты, чтобы команда совета могла с тобой связаться.", 240),
+    "sheet_submit": ("Отправить заявку", 40),
+    "sheet_success": ("Заявку увидит команда ШУС. Если нужно, с тобой свяжутся по юзернейму.", 180),
+}
+BUTTON_OPTIONS = (("action", 8), *((key, limit) for key, (_, limit) in JOIN_COPY.items()))
+
+
+def section_columns(form, section, fields):
+    columns = [form.getlist(f"{section}.{field}") for field, _ in fields]
+    if section == "buttons":
+        columns += [form.getlist(f"buttons.{field}") or [""] * len(columns[0])
+                    for field, _ in BUTTON_OPTIONS]
+        fields += BUTTON_OPTIONS
+    return fields, columns
+
+
+def join_buttons(content):
+    return {n: button for n, button in enumerate((content or {}).get("buttons", []), 1)
+            if button.get("action") == "join"}
 
 
 def default_site():
@@ -181,7 +204,7 @@ def normalize(form, org=None):
             raise ValueError(f"Заполните «{TEXTS[key][0]}» (до {limit} символов).")
         result[key] = value
     for section, fields in FIELDS.items():
-        columns = [form.getlist(f"{section}.{field}") for field, _ in fields]
+        fields, columns = section_columns(form, section, fields)
         if len({len(values) for values in columns}) != 1 or len(columns[0]) > LIMITS[section]:
             raise ValueError("Превышен лимит карточек или получены неполные поля.")
         rows = []
@@ -192,7 +215,16 @@ def normalize(form, org=None):
             if section in {"buttons", "social"}:
                 if not row["label"]:
                     raise ValueError("Укажите подпись ссылки.")
-                row["url"] = link_url(row["url"])
+                action = row.get("action") or "link"
+                if action == "join" and section == "buttons":
+                    row["url"] = ""
+                    row["action"] = action
+                    for key, (default, _) in JOIN_COPY.items():
+                        row[key] = row[key] or default
+                elif action == "link":
+                    row = {"label": row["label"], "url": link_url(row["url"])}
+                else:
+                    raise ValueError("Выберите действие кнопки.")
             if section in {"media", "news", "team"} and row["url"]:
                 row["url"] = media_url(row["url"], row["kind"], org)
                 if section == "team" and row["kind"] != "photo":
@@ -220,7 +252,8 @@ def require_manager():
 
 def site_response(org, content, preview=False):
     r = make_response(render_template("school_website.html", organization=org, content=content,
-                                      categories=CATEGORIES, preview=preview))
+                                      categories=CATEGORIES, preview=preview, joins=join_buttons(content),
+                                      join_enabled=current_app.config["SCHOOL_JOIN_ENABLED"]))
     hosts = " ".join("https://" + host for host in media_hosts())
     ancestors = "'self'" if preview else "'none'"
     form_action = "'none'" if preview else "'self'"
@@ -270,14 +303,15 @@ def init_school_website(app):
             if form is not None:
                 content = {key: form.get(key, "")[:limit] for key, (_, limit) in TEXTS.items()}
                 for section, fields in FIELDS.items():
-                    columns = [form.getlist(f"{section}.{field}")[:LIMITS[section]] for field, _ in fields]
+                    fields, columns = section_columns(form, section, fields)
+                    columns = [values[:LIMITS[section]] for values in columns]
                     content[section] = [dict((field, value[:limit]) for (field, limit), value in zip(fields, values))
                                         for values in zip(*columns)]
             return render_template("school_website_editor.html", section="school-website",
                                    organization=g.organization, role=g.membership.role, site=site,
                                    content=content, texts=TEXTS,
                                    limits=LIMITS, media_upload_limits=MEDIA_UPLOAD_LIMITS,
-                                   categories=CATEGORIES, error=error), status
+                                   categories=CATEGORIES, join_copy=JOIN_COPY, error=error), status
 
         if request.method == "GET":
             return editor(db.session.get(SchoolWebsite, organization_id))
@@ -298,6 +332,7 @@ def init_school_website(app):
                 if request.form.get("confirm") != g.organization.slug:
                     abort(400)
                 db.session.execute(delete(SchoolWebsiteAsset).where(SchoolWebsiteAsset.organization_id == organization_id))
+                db.session.execute(delete(SchoolJoinRequest).where(SchoolJoinRequest.organization_id == organization_id))
                 db.session.delete(site)
             else:
                 site.published = None
@@ -307,6 +342,8 @@ def init_school_website(app):
                 content = normalize(request.form, g.organization)
             except ValueError as exc:
                 return editor(site, str(exc), 400, request.form)
+            if action == "publish" and join_buttons(content) and not current_app.config["SCHOOL_JOIN_ENABLED"]:
+                return editor(site, "Приём заявок выключен на сервере. Можно сохранить черновик и проверить форму в предпросмотре.", 400, request.form)
             if site is None:
                 site = SchoolWebsite(organization_id=organization_id)
                 db.session.add(site)
@@ -317,6 +354,85 @@ def init_school_website(app):
         record(organization_id, "school_website." + action)
         db.session.commit()
         return redirect(url_for("school_website_editor", organization_id=organization_id, saved=action), code=303)
+
+    @app.route("/website/school/<slug>/join/<int:button_id>", methods=["GET", "POST"])
+    def school_join(slug, button_id):
+        if not current_app.config["SCHOOL_JOIN_ENABLED"]:
+            abort(404)
+        org_id = db.session.scalar(select(Organization.id).where(Organization.slug == slug))
+        site = db.session.get(SchoolWebsite, org_id) if org_id is not None else None
+        button = join_buttons(site.published).get(button_id) if site is not None else None
+        if button is None:
+            abort(404)
+
+        wants_json = request.method == "POST" and request.accept_mimetypes.best == "application/json"
+
+        def page(error=None, status=200, sent=False, fields=None):
+            if wants_json:
+                return (jsonify(error=error), status) if error else (jsonify(ok=True), status)
+            response = make_response(render_template(
+                "school_join_form.html", slug=slug, button_id=button_id, item=button,
+                error=error, sent=sent, values=fields or {},
+            ), status)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        if request.method == "GET":
+            return page()
+        values = {key: request.form.get(key, "").strip() for key in
+                  ("first_name", "last_name", "school_class", "username")}
+        if (not all(re.fullmatch(r"[^\W\d_][^\d\x00-\x1f<>]{0,59}", values[key])
+                    for key in ("first_name", "last_name"))
+                or not re.fullmatch(r"[0-9A-Za-zА-Яа-яЁё .«»\-]{1,16}", values["school_class"])
+                or not re.fullmatch(r"@?[A-Za-z0-9_]{3,32}", values["username"])):
+            return page("Проверь имя, фамилию, класс и юзернейм без ссылки.", 400, fields=values)
+        values["username"] = "@" + values["username"].lstrip("@").lower()
+        ip = request.remote_addr or "unknown"
+        if (not allow_attempt(f"school-join-session-{org_id}", session.get("csrf_token") or ip, 5)
+                or not allow_attempt(f"school-join-ip-{org_id}", ip, 30)
+                or not allow_attempt("school-join-org", str(org_id), 120)):
+            return page("Слишком много попыток. Попробуй чуть позже.", 429, fields=values)
+        # Lock the organization first, just like publishing and deletion.
+        if db.session.scalar(select(Organization.id).where(
+            Organization.id == org_id,
+        ).with_for_update()) is None:
+            abort(404)
+        site = db.session.get(SchoolWebsite, org_id, populate_existing=True)
+        current_button = join_buttons(site.published).get(button_id) if site is not None else None
+        if current_button != button:
+            return page("Форма изменилась. Обнови страницу и попробуй снова.", 409, fields=values)
+        existing = db.session.scalar(select(SchoolJoinRequest.id).filter_by(
+            organization_id=org_id, **values,
+        ).limit(1))
+        if existing is None:
+            db.session.add(SchoolJoinRequest(organization_id=org_id, **values))
+        db.session.commit()
+        return page(sent=True)
+
+    @app.get("/workspace/<int:organization_id>/website/applications")
+    @organization_required
+    def school_join_requests(organization_id):
+        require_manager()
+        rows = db.paginate(select(SchoolJoinRequest).where(
+            SchoolJoinRequest.organization_id == organization_id,
+        ).order_by(SchoolJoinRequest.id.desc()), per_page=30)
+        response = make_response(render_template("school_join_requests.html", organization=g.organization,
+                                                 section="school-website", role=g.membership.role, rows=rows))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/workspace/<int:organization_id>/website/applications/<int:request_id>/delete")
+    @organization_required
+    def school_join_delete(organization_id, request_id):
+        lock_manager(organization_id)
+        result = db.session.execute(delete(SchoolJoinRequest).where(
+            SchoolJoinRequest.id == request_id, SchoolJoinRequest.organization_id == organization_id,
+        ))
+        if not result.rowcount:
+            abort(404)
+        record(organization_id, "school_join.delete", request_id)
+        db.session.commit()
+        return redirect(url_for("school_join_requests", organization_id=organization_id), code=303)
 
     @app.post("/api/photo/upload/", defaults={"kind": "photo"})
     @app.post("/api/video/upload/", defaults={"kind": "video"})

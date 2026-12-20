@@ -77,3 +77,30 @@ h1,h2,h3,p{overflow-wrap:anywhere}
 @media(min-width:750px){.school-hero-copy{display:grid;grid-template-columns:1fr 1.15fr;gap:22px;align-items:center}.school-hero h1{align-self:end}.school-hero-media{grid-area:1/2/span 2;margin:0}.school-hero h1{max-width:12ch}.school-hero-links{max-width:365px;align-self:start}.school-news{grid-auto-columns:calc((100% - 26px)/3)}.school-team{grid-auto-columns:calc((100% - 24px)/2.5)}}
 
 @media(min-width:960px){.school-team{grid-auto-columns:calc((100% - 36px)/4)}}
+
+/* The two submission flows share style, not state or storage. */
+.school-sheet{position:fixed;inset:0;margin:auto;width:min(calc(100% - 32px),460px);max-height:calc(100% - 32px);padding:26px;border:0;border-radius:24px;color:var(--school-ink);background:#fff;overflow:auto;overscroll-behavior:contain;box-shadow:0 22px 65px #16152133}
+.school-sheet:not([open]){display:none}
+.school-sheet::backdrop{background:#18162488}
+.school-sheet h2{margin:0 38px 8px 0;line-height:1.14;font-size:25px;letter-spacing:-.025em}
+.school-sheet-intro,.school-sheet-result p{margin:0 0 18px;color:#514e59}
+.school-sheet-fields{display:grid;gap:12px;max-width:460px}
+.school-sheet-fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:650}
+.school-sheet-fields input:not([type=hidden]){width:100%;min-width:0;min-height:46px;border:1px solid #a19cae;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;background:#fff}
+.school-sheet-name{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.school-sheet-fields p{margin:0}
+.school-sheet-privacy{font-size:13px;color:#514e59;line-height:1.4}
+.school-sheet-close{position:absolute;top:12px;right:12px;width:42px;height:42px;border:0;border-radius:50%;background:#f1f0f4;color:var(--school-ink);font:inherit;font-size:26px;cursor:pointer}
+.school-sheet-result{text-align:center;padding-top:4px}
+.school-sheet-result h2{margin:10px 0 8px}
+.school-sheet-result button{width:100%}
+.school-sheet-check{display:grid;place-items:center;width:52px;height:52px;margin:4px auto 14px;border-radius:50%;background:#ddf5e8;color:#176343;animation:school-check-in .28s ease-out both}
+.school-sheet [data-sheet-error],.school-idea-feedback{color:#932e24}
+.school-idea-form .school-idea-feedback{grid-column:1 / -1}
+.school-join-fallback{max-width:620px;padding-bottom:36px}
+@keyframes school-check-in{from{transform:scale(.78);opacity:0}to{transform:scale(1);opacity:1}}
+@media(max-width:599px){
+  .school-sheet{inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:90dvh;border-radius:22px 22px 0 0;padding:24px 18px max(18px,env(safe-area-inset-bottom))}
+  .school-sheet-name{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.school-sheet-check{animation:none}}

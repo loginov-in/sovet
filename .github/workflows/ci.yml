@@ -87,6 +87,7 @@ jobs:
           export SECRET_KEY=ci-test-only-not-production
           export DATABASE_URL=sqlite:////tmp/sovet-browser.db
           export SESSION_COOKIE_SECURE=false
+          export SCHOOL_JOIN_ENABLED=true
           flask --app app:create_app db upgrade
           printf 'browser-password-1234\nbrowser-password-1234\n' | flask --app app:create_app create-account --login browser-user
           flask --app app:create_app create-organization --name 'Browser test school' --slug browser-test --owner-login browser-user
@@ -95,3 +96,4 @@ jobs:
           python tests/browser_recovery.py
           python tests/browser_school_website.py
           python tests/browser_school_team_slider.py
+          python tests/browser_school_sheets.py

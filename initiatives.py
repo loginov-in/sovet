@@ -1,7 +1,7 @@
 from datetime import timezone
 from zoneinfo import ZoneInfo
 
-from flask import abort, current_app, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from sqlalchemy import func, select, update
 
@@ -54,11 +54,17 @@ def init_initiatives(app):
         if request.method == "GET":
             return render_template("public_idea.html", organization=org, values={}, sent=request.args.get("sent") == "1")
 
+        wants_json = request.accept_mimetypes.best == "application/json"
+
+        def invalid(error, status):
+            if wants_json:
+                return jsonify(error=error), status
+            return render_template("public_idea.html", organization=org, values=request.form, error=error), status
+
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
         if not valid_text(title, 200) or not valid_text(description, 3000):
-            return render_template("public_idea.html", organization=org, values=request.form,
-                                   error="Укажите название до 200 символов и описание до 3000 символов."), 400
+            return invalid("Укажите название до 200 символов и описание до 3000 символов.", 400)
         org_id = org.id
         client_key = session.get("csrf_token") or request.remote_addr or "unknown"
         if (
@@ -66,8 +72,7 @@ def init_initiatives(app):
             or not allow_attempt(f"idea-ip-{org_id}", request.remote_addr or "unknown", 60)
             or not allow_attempt("idea-org", str(org_id), 180)
         ):
-            return render_template("public_idea.html", organization=org, values=request.form,
-                                   error="Слишком много предложений. Попробуйте чуть позже."), 429
+            return invalid("Слишком много предложений. Попробуйте чуть позже.", 429)
         enabled = db.session.scalar(select(Organization.public_ideas_enabled).where(
             Organization.id == org_id,
         ).with_for_update())
@@ -75,6 +80,8 @@ def init_initiatives(app):
             abort(404)
         db.session.add(PublicIdea(organization_id=org_id, title=title, description=description))
         db.session.commit()
+        if wants_json:
+            return jsonify(ok=True)
         return redirect(url_for("public_idea_form", slug=slug, sent=1), code=303)
 
     @app.get(base)

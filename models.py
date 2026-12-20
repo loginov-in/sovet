@@ -423,3 +423,15 @@ class SchoolWebsiteAsset(db.Model):
     size = db.Column(db.Integer, nullable=False)
     data = deferred(db.Column(db.LargeBinary, nullable=False))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class SchoolJoinRequest(db.Model):
+    __tablename__ = "school_join_requests"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    first_name = db.Column(db.String(60), nullable=False)
+    last_name = db.Column(db.String(60), nullable=False)
+    school_class = db.Column(db.String(16), nullable=False)
+    username = db.Column(db.String(33), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (db.Index("ix_school_join_requests_org_id", "organization_id", "id"),)
