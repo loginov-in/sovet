@@ -4,7 +4,7 @@ from flask import abort, g, render_template, request
 from flask_login import current_user
 from sqlalchemy import delete, or_, select
 from app import db
-from models import AccountToken, AuditEvent, LoginAttempt, Notification, utcnow
+from models import AccountToken, AuditEvent, LoginAttempt, Notification, PasswordResetRequest, PASSWORD_RESET_REQUEST_TTL, utcnow
 from organizations import organization_required
 
 def record(org, action, target=None):
@@ -27,6 +27,7 @@ def init_audit(app):
     def purge_expired(apply):
         now = utcnow()
         filters = [(AccountToken, AccountToken.expires_at < now),
+                   (PasswordResetRequest, PasswordResetRequest.created_at <= now - PASSWORD_RESET_REQUEST_TTL),
                    (AuditEvent, AuditEvent.created_at < now-timedelta(days=365)),
                    (Notification, Notification.read_at < now-timedelta(days=90)),
                    (LoginAttempt, LoginAttempt.window < int(now.timestamp())//900-1)]

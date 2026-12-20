@@ -2,14 +2,16 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from flask import abort, g, redirect, render_template, request, session, url_for
+from flask import abort, g, make_response, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from account import allow_attempt
 from app import db
-from models import CouncilEventRegistration, Invitation, Membership, Organization, User, utcnow
+from models import (CouncilEventRegistration, Invitation, Membership, Organization,
+                    PASSWORD_RESET_REQUEST_TTL, PasswordResetRequest, User, utcnow)
 from organizations import organization_required
 
 
@@ -38,9 +40,26 @@ def manage_page(organization_id, code=None):
     invites = db.session.scalars(select(Invitation).where(
         Invitation.organization_id == organization_id).order_by(Invitation.id.desc())).all()
     tab = "invites" if code else request.args.get("tab", "members")
-    if tab not in ("members", "invites"):
+    if tab not in ("members", "invites", "recovery"):
         abort(404)
     now = utcnow()
+    recovery_requests = []
+    if tab == "recovery":
+        roles = ("member", "admin", "owner") if g.membership.role == "owner" else ("member",)
+        other_membership = aliased(Membership)
+        in_another_organization = select(other_membership.user_id).where(
+            other_membership.user_id == User.id, other_membership.organization_id != organization_id
+        ).exists()
+        recovery_requests = db.session.execute(
+            select(User, PasswordResetRequest)
+            .join(PasswordResetRequest, PasswordResetRequest.user_id == User.id)
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.organization_id == organization_id, Membership.role.in_(roles),
+                   ~in_another_organization,
+                   PasswordResetRequest.version == User.session_version,
+                   PasswordResetRequest.created_at > now - PASSWORD_RESET_REQUEST_TTL)
+            .order_by(PasswordResetRequest.created_at.desc(), User.id)
+        ).all()
     statuses = {}
     for invite in invites:
         expires = invite.expires_at
@@ -49,9 +68,12 @@ def manage_page(organization_id, code=None):
         statuses[invite.id] = ("revoked" if invite.revoked_at else
                                "used" if invite.use_count >= invite.max_uses else
                                "expired" if expires <= now else "active")
-    return render_template("members.html", organization=g.organization,
-                           role=g.membership.role, members=members, invites=invites, code=code,
-                           team_tab=tab, invite_statuses=statuses)
+    response = make_response(render_template("members.html", organization=g.organization,
+                             role=g.membership.role, members=members, invites=invites, code=code,
+                             team_tab=tab, invite_statuses=statuses, recovery_requests=recovery_requests))
+    if tab == "recovery":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def init_permissions(app):

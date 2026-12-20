@@ -8,6 +8,7 @@
 <nav class="team-tabs" aria-label="Управление командой">
 <a href="{{ url_for('members',organization_id=organization.id) }}" {% if team_tab == 'members' %}aria-current="page"{% endif %}>Участники <span>{{ members|length }}</span></a>
 <a href="{{ url_for('members',organization_id=organization.id,tab='invites') }}" {% if team_tab == 'invites' %}aria-current="page"{% endif %}>Приглашения <span>{{ invites|length }}</span></a>
+<a href="{{ url_for('members',organization_id=organization.id,tab='recovery') }}" {% if team_tab == 'recovery' %}aria-current="page"{% endif %}>Восстановление</a>
 </nav>
 {% if code %}
 <section class="team-code" aria-labelledby="invite-created"><h2 id="invite-created">Приглашение создано</h2><p>Передайте код лично получателю. После ухода со страницы код больше не показывается.</p><div class="team-code-row"><code class="invite-code">{{ code }}</code><button type="button" class="secondary" data-copy-invite>Копировать</button></div><p role="status" data-copy-status></p></section>
@@ -28,6 +29,17 @@
 {% else %}<span></span>{% endif %}
 </article>{% endfor %}
 </div><p class="team-empty" id="team-no-results" hidden>Участники не найдены. Измените поиск или фильтр.</p>
+{% elif team_tab == 'recovery' %}
+<section aria-labelledby="team-recovery-heading">
+<h2 id="team-recovery-heading">Запросы на восстановление доступа</h2>
+<p class="muted">Передайте запрос оператору SOVET по согласованному каналу. Он проверит личность участника и выдаст код. Здесь видны запросы участников только вашей организации. Запросы общих аккаунтов видит только оператор.</p>
+{% for user, pending in recovery_requests %}
+<article class="team-invitation">
+  <div><strong>{{ user.display_name }}</strong><p>{{ user.email }}</p><p><time datetime="{{ pending.created_at.isoformat() }}">{{ pending.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</time></p></div>
+  <span class="team-status active">Ожидает обработки</span>
+</article>
+{% else %}<div class="team-empty"><p>Активных запросов пока нет.</p></div>{% endfor %}
+</section>
 {% else %}
 <div class="team-list-header team-invite-header"><span>Приглашение</span><span>Статус</span><span></span></div>
 {% for invite in invites %}{% set state=invite_statuses[invite.id] %}

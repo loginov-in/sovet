@@ -1,3 +1,26 @@
-{% extends "base.html" %}{% block title %}Восстановление пароля — SOVET{% endblock %}{% block content %}
-<div class="identity-heading"><img class="identity-symbol" src="{{ url_for('static',filename='identity-shield.svg') }}" alt="" width="100" height="100"><h1>Восстановление пароля</h1><p>Получите индивидуальный код у ответственного администратора через защищённый канал.</p></div>{% if message %}<p role="status">{{ message }}</p>{% endif %}
-<form method="post" class="identity-form" data-identity-submit><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="login">Логин</label><input id="login" name="login" autocomplete="username" required maxlength="254"><label for="code">Код восстановления</label><input id="code" name="code" autocomplete="one-time-code" maxlength="128" required><label for="password">Новый пароль</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><label for="confirm">Повторите пароль</label><input id="confirm" name="confirm" type="password" minlength="12" maxlength="128" required><button>Подтвердить</button></form><p class="footer"><a href="{{ url_for('login') }}">Войти</a></p>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Новый пароль — SOVET{% endblock %}
+{% block content %}
+<div class="identity-heading">
+  <img class="identity-symbol" src="{{ url_for('static', filename='identity-shield.svg') }}" alt="" width="100" height="100">
+  <h1>{% if complete %}Пароль изменён{% else %}Задайте новый пароль{% endif %}</h1>
+  {% if not complete %}<p>Введите код от оператора SOVET. Он действует 30 минут и не подходит для входа.</p>{% endif %}
+</div>
+{% if message %}<p role="status">{{ message }}</p>{% endif %}
+{% if not complete %}
+<form method="post" class="identity-form" data-identity-submit>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="login">Логин</label>
+  <input id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254">
+  <label for="code">Код восстановления</label>
+  <input id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="128" required>
+  <label for="password">Новый пароль</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <label for="confirm">Повторите пароль</label>
+  <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <button type="submit">Сохранить новый пароль</button>
+</form>
+<p class="footer"><a href="{{ url_for('request_password_reset') }}">Нет кода? Запросить восстановление</a></p>
+{% endif %}
+<p class="footer"><a href="{{ url_for('login') }}">Войти</a></p>
+{% endblock %}

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app import db
 from flask_login import UserMixin
@@ -189,6 +189,16 @@ class AccountToken(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     purpose = db.Column(db.String(10), nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    version = db.Column(db.Integer, nullable=False)
+
+
+PASSWORD_RESET_REQUEST_TTL = timedelta(hours=24)
+
+
+class PasswordResetRequest(db.Model):
+    __tablename__ = "password_reset_requests"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
     version = db.Column(db.Integer, nullable=False)
 
 

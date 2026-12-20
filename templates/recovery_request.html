@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Восстановление доступа — SOVET{% endblock %}
+{% block content %}
+<div class="identity-heading">
+  <img class="identity-symbol" src="{{ url_for('static', filename='identity-shield.svg') }}" alt="" width="100" height="100">
+  <h1>Восстановление доступа</h1>
+  <p>Оставьте запрос для оператора SOVET. Он проверит вашу личность и передаст одноразовый код.</p>
+</div>
+{% if submitted %}
+<p role="status">Если такой аккаунт есть, запрос передан оператору. Если вы не знаете свой логин или не получили код, обратитесь к ответственному за SOVET в вашей школе.</p>
+{% else %}
+<form method="post" class="identity-form" data-identity-submit>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="login">Логин</label>
+  <input id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254">
+  <button type="submit">Запросить восстановление</button>
+</form>
+<p class="footer">Не помните логин? Обратитесь к ответственному за SOVET в вашей школе.</p>
+{% endif %}
+<p class="footer"><a href="{{ url_for('account_code', purpose='reset') }}">У меня есть код</a></p>
+<p class="footer"><a href="{{ url_for('login') }}">Вернуться ко входу</a></p>
+{% endblock %}
