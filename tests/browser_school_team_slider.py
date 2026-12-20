@@ -35,6 +35,10 @@ with app.app_context():
                 content["news"].append({"title": f"Тестовая публикация {i + 1}", "category": category,
                                         "url": content["team"][i]["url"], "kind": "photo",
                                         "alt": "Тестовое фото", "link": ""})
+            content["news"][0]["link"] = "https://example.org/news"
+            content["news"][2]["category"] = "Медиа"
+            content["news"][3]["url"] = ""
+            content["news"][3]["title"] = "Длинный заголовок без фотографии не должен оставлять пустой отступ и растягивать соседние карточки"
             content["social"] = [{"label": name, "url": "https://example.org/"} for name in ("Telegram", "MAX", "VK")]
         db.session.add(SchoolWebsite(organization_id=org.id, draft=content, published=content, revision="slider-test"))
     db.session.commit()
@@ -57,6 +61,7 @@ with sync_playwright() as p:
         expect(phone.locator(".school-pc-intro")).to_be_hidden()
         mobile_ctas = phone.get_by_role("navigation", name="Быстрые ссылки").get_by_role("link")
         assert mobile_ctas.all_text_contents() == ["Состав ШУС", "Стать участником"]
+        expect(phone.locator("#news .school-news-link-desktop")).to_be_hidden()
         assert phone.locator("#idea").evaluate("(el) => getComputedStyle(el).display") != "grid"
         phone.locator("#team").scroll_into_view_if_needed()
         expect(position).to_have_text("1 из 5")
@@ -124,12 +129,26 @@ with sync_playwright() as p:
         cards = desktop.locator("#news article")
         expect(cards).to_have_count(4)
         positions = [card.bounding_box() for card in cards.all()]
-        assert len({round(p["y"]) for p in positions[:3]}) == 1
-        assert positions[3]["y"] > positions[0]["y"]
+        columns = 2 if width < 1120 else 3
+        assert len({round(box["y"]) for box in positions[:columns]}) == 1
+        assert positions[columns]["y"] > positions[0]["y"]
+        article = cards.first
+        expect(article.locator(".school-news-link-desktop")).to_be_visible()
+        expect(article.get_by_role("link", name="Читать: Тестовая публикация 1")).to_have_attribute("href", "https://example.org/news")
+        assert article.locator("img").bounding_box()["x"] < article.locator("h3").bounding_box()["x"]
+        assert cards.last.locator("h3").evaluate("(el) => el.scrollWidth <= el.clientWidth")
+        hero_height = desktop.locator(".school-hero").bounding_box()["height"]
+        assert hero_height < 420, (width, hero_height)
         assert desktop.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
     desktop.get_by_role("navigation", name="Разделы сайта").get_by_role("link", name="Что мы делаем").click()
     desktop.wait_for_url("**/test-gallery#news")
+    desktop.get_by_role("button", name="Медиа", exact=True).click()
+    two = desktop.locator("#news article:visible")
+    expect(two).to_have_count(2)
+    boxes = [card.bounding_box() for card in two.all()]
+    assert abs(boxes[0]["y"] - boxes[1]["y"]) < 2 and boxes[0]["width"] > 500
     desktop.get_by_role("button", name="IT", exact=True).click()
     expect(desktop.locator("#news article:visible")).to_have_count(1)
+    assert desktop.locator("#news article:visible").bounding_box()["width"] >= 500
     browser.close()

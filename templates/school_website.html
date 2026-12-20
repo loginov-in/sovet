@@ -78,7 +78,7 @@
  {% for item in content.news %}
  <article class="school-news-card" data-category="{{ item.category }}">{% if item.url %}{{ media(item,item.alt) }}{% endif %}
  <div class="school-news-copy"><p>{{ item.category }}</p><h3>{{ item.title }}</h3>
- {% if item.link and not preview %}<a href="{{ item.link }}" rel="noopener noreferrer">Читать: {{ item.title }}</a>{% endif %}</div></article>
+ {% if item.link and not preview %}<a href="{{ item.link }}" rel="noopener noreferrer" aria-label="Читать: {{ item.title }}"><span class="school-news-link-full">Читать: {{ item.title }}</span><span class="school-pc-only school-news-link-desktop" aria-hidden="true">Читать ↗</span></a>{% endif %}</div></article>
  {% endfor %}
  </div>
  <p data-school-empty{% if content.news %} hidden{% endif %}>В этой рубрике пока нет публикаций.</p>
