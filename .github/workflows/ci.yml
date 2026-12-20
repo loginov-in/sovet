@@ -94,3 +94,4 @@ jobs:
           python tests/browser_smoke.py
           python tests/browser_recovery.py
           python tests/browser_school_website.py
+          python tests/browser_school_team_slider.py
