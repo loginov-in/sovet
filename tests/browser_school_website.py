@@ -55,6 +55,33 @@ with sync_playwright() as p:
     )
     expect(owner.get_by_text("Файл загружен.", exact=False).filter(visible=True)).to_have_count(1)
     video_url = owner.locator('input[name="media.url"]').input_value()
+    publications = tabs.get_by_role("tab", name="Публикации")
+    publications.click()
+    news = owner.get_by_role("tabpanel", name="Публикации")
+    short_title = "Новости школы"
+    long_title = "Поздравляем школьную команду с победой на зимнем фестивале по бесконтактному регби и благодарим всех болельщиков"
+    for title in (short_title, long_title):
+        news.get_by_role("button", name="Добавить карточку").click()
+        row = news.locator("[data-sw-row]").last
+        row.get_by_label("Заголовок карточки").fill(title)
+    row.get_by_label("Загрузить фото или видео").set_input_files(
+        {"name": "news.png", "mimeType": "image/png", "buffer": portrait.getvalue()}
+    )
+    row.get_by_label("Описание фотографии").fill("Тестовая фотография новости")
+    expect(row.get_by_role("status")).to_contain_text("Файл загружен")
+
+    def assert_news_cards(scope):
+        cards = scope.locator(".school-news-card")
+        expect(cards).to_have_count(2)
+        expect(cards.first.locator("img, video")).to_have_count(0)
+        expect(cards.last.get_by_role("heading", name=long_title, exact=True)).to_be_attached()
+        image = cards.last.locator("img")
+        assert image.evaluate("(el) => el.decode().then(() => el.naturalWidth > 0)")
+        boxes = [card.bounding_box() for card in cards.all()]
+        assert abs(boxes[0]["y"] - boxes[1]["y"]) < 2, boxes
+        assert boxes[0]["height"] < boxes[1]["height"] / 2, boxes
+        assert cards.last.locator("h3").evaluate("(el) => el.scrollWidth <= el.clientWidth")
+
     with owner.expect_response(lambda response: response.url.endswith("/website/preview") and response.request.method == "POST") as result:
         owner.get_by_role("button", name="Обновить предпросмотр").click()
     assert result.value.status == 200, (result.value.status, result.value.text()[:400])
@@ -65,6 +92,11 @@ with sync_playwright() as p:
     assert frame.locator("#team img").evaluate("(el) => el.decode().then(() => el.naturalWidth > 0)")
     expect(frame.locator(".school-hero video")).to_have_attribute("src", video_url)
     assert frame.locator("main").evaluate("(el) => [...el.children].map(n => n.id)") == ["top", "idea", "news", "team", "footer"]
+    assert_news_cards(frame)
+    owner.get_by_role("button", name="Компьютер", exact=True).click()
+    assert_news_cards(frame)
+    owner.get_by_role("button", name="Телефон", exact=True).click()
+    cover.click()
     site = browser.new_page(viewport={"width": 320, "height": 820})
     public = BASE + "/website/school/browser-test"
     assert site.goto(public).status == 404
@@ -82,6 +114,9 @@ with sync_playwright() as p:
     assert site.goto(public).status == 200
     expect(site.get_by_role("heading", name="Синтетический участник")).to_be_visible()
     assert site.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    for width in (320, 390, 768, 900, 1440):
+        site.set_viewport_size({"width": width, "height": 820})
+        assert_news_cards(site)
     assert site.request.get(BASE + photo_url).status == 200
     assert site.request.get(BASE + video_url, headers={"Range": "bytes=0-15"}).status == 206
     assert site.locator(".school-hero video").evaluate("""(el) => el.readyState >= 1 || new Promise((resolve) => {
