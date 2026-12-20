@@ -122,14 +122,14 @@ if (schoolEditor) {
     const input = row.querySelector("[data-sw-media]");
     const video = /\.(mp4|webm)$/i.test(file.name) || /^video\//.test(file.type);
     const kind = video ? "video" : "photo";
-    const limit = video ? 25 : 8;
+    const limitBytes = Number(video ? schoolEditor.dataset.uploadVideoLimit : schoolEditor.dataset.uploadPhotoLimit);
     if (video && selector.type === "hidden") {
       status.textContent = "Для карточки участника выберите фотографию.";
       picker.value = "";
       return;
     }
-    if (!file.size || file.size > limit * 1024 * 1024) {
-      status.textContent = `Файл пустой или больше ${limit} МБ.`;
+    if (!file.size || file.size > limitBytes) {
+      status.textContent = `Файл пустой или больше ${limitBytes / (1024 * 1024)} МБ.`;
       picker.value = "";
       return;
     }

@@ -174,3 +174,31 @@ def test_uploads_are_private_until_published_and_removed_with_site(setup):
     assert owner.get(photo_url).status_code == 404
     with app.app_context():
         assert not db.session.scalars(select(SchoolWebsiteAsset)).all()
+
+
+def test_school_upload_limits_match_editor_and_enforce_exact_boundary(setup, monkeypatch):
+    import io
+    from PIL import Image
+    from school_media_fixtures import WEBM
+    from school_website import MEDIA_UPLOAD_LIMITS
+
+    app, (org, _, _) = setup
+    owner = login(app, "owner")
+    editor_path = f"/workspace/{org}/website"
+    page = owner.get(editor_path).text
+    assert MEDIA_UPLOAD_LIMITS == {"photo": 16 * 1024 * 1024, "video": 50 * 1024 * 1024}
+    assert "Фото до 16 МБ" in page and "видео MP4/WebM до 50 МБ" in page
+    assert 'data-upload-photo-limit="16777216"' in page
+    assert 'data-upload-video-limit="52428800"' in page
+    headers = {"X-CSRFToken": token(owner, editor_path)}
+
+    photo = io.BytesIO()
+    Image.new("RGB", (5, 5), "purple").save(photo, format="PNG")
+    for kind, name, payload in (("photo", "photo.png", photo.getvalue()), ("video", "clip.webm", WEBM)):
+        # Exercise the actual multipart boundary without large CI fixtures.
+        monkeypatch.setitem(MEDIA_UPLOAD_LIMITS, kind, len(payload))
+        for size, expected in ((len(payload), 201), (len(payload) + 1, 413)):
+            data = payload if size == len(payload) else payload + b"\0"
+            response = owner.post(f"/api/{kind}/upload/", headers=headers,
+                                  data={"organization_id": org, "file": (io.BytesIO(data), name)})
+            assert response.status_code == expected

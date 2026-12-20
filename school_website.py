@@ -22,7 +22,7 @@ CATEGORIES = ("Медиа", "IT", "Спорт", "Школа")
 HOSTNAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}\Z")
 MEDIA_EXTENSIONS = {"photo": (".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"),
                     "video": (".mp4", ".webm")}
-MEDIA_UPLOAD_LIMITS = {"photo": 8 * 1024 * 1024, "video": 25 * 1024 * 1024}
+MEDIA_UPLOAD_LIMITS = {"photo": 16 * 1024 * 1024, "video": 50 * 1024 * 1024}
 MEDIA_STORAGE_LIMIT = 128 * 1024 * 1024
 MEDIA_ASSET_LIMIT = 200
 MEDIA_EXT_BY_TYPE = {"image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm"}
@@ -276,7 +276,8 @@ def init_school_website(app):
             return render_template("school_website_editor.html", section="school-website",
                                    organization=g.organization, role=g.membership.role, site=site,
                                    content=content, texts=TEXTS,
-                                   limits=LIMITS, categories=CATEGORIES, error=error), status
+                                   limits=LIMITS, media_upload_limits=MEDIA_UPLOAD_LIMITS,
+                                   categories=CATEGORIES, error=error), status
 
         if request.method == "GET":
             return editor(db.session.get(SchoolWebsite, organization_id))
