@@ -42,10 +42,12 @@ h1,h2,h3,p{overflow-wrap:anywhere}
 .school-filters button[aria-pressed=true]{background:#3455dc;color:#fff;border-color:#3455dc}
 .school-news,.school-team{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,85%);gap:13px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 1px 12px}
 .school-news article,.school-team article{min-width:0;scroll-snap-align:start}
+.school-news{align-items:start}
 .school-news-card{border-radius:14px;overflow:hidden;background:#f1f0f3}
 .school-news-card :is(img,video){display:block;width:100%;aspect-ratio:1.6;object-fit:cover;background:#e6e3ed}
 .school-news-copy{padding:12px}
 .school-news-copy h3,.school-team h3{margin:4px 0 0;line-height:1.15}
+.school-news-copy h3{font-size:clamp(17px,2.4vw,22px);overflow-wrap:break-word;hyphens:auto}
 .school-news-copy p,.school-team p{margin:0;font-size:.88rem}
 .school-news-copy a{display:inline-block;margin-top:8px;color:#3020b4}
 .school-team{grid-auto-columns:80%;gap:12px;text-align:center;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
