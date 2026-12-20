@@ -1,0 +1,87 @@
+{% extends 'settings_shell.html' %}
+{% block title %}Сайт школы — SOVET{% endblock %}
+{% macro input_text(id, label) %}
+<label>{{ label }}<input name="{{ id }}" maxlength="{{ texts[id][1] }}" required value="{{ content[id] }}"></label>
+{% endmacro %}
+{% macro field(key, title, val, limit, required=false, placeholder='') %}
+<label>{{ title }}<input name="{{ key }}" value="{{ val|default('') }}" maxlength="{{ limit }}" placeholder="{{ placeholder }}"{% if required %} required{% endif %}></label>
+{% endmacro %}
+{% macro row(section, item) %}
+<div class="sw-row" data-sw-row>
+{% if section in ('buttons', 'social') %}
+  {{ field(section ~ '.label', 'Подпись', item.label, 60, true) }}
+  {{ field(section ~ '.url', 'Ссылка', item.url, 900, true, 'https://… или #team') }}
+{% elif section == 'news' %}
+  {{ field('news.title', 'Заголовок карточки', item.title, 160, true) }}
+  <label>Рубрика<select name="news.category">{% for category in categories %}<option{% if item.category|default('') == category %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+  {{ field('news.link', 'Ссылка на публикацию (необязательно)', item.link, 900, false, 'https://…') }}
+{% elif section == 'team' %}
+  {{ field('team.name', 'Имя на сайте', item.name, 100, true) }}
+  {{ field('team.role', 'Должность на сайте', item.role, 100, true) }}
+{% endif %}
+{% if section in ('media','news','team') %}
+  {% if section == 'team' %}<input type="hidden" name="team.kind" value="photo" data-sw-kind>
+  {% else %}<label>Тип медиа<select name="{{ section }}.kind" data-sw-kind><option value="photo">Фото</option><option value="video"{% if item.kind|default('') == 'video' %} selected{% endif %}>Видео</option></select></label>
+  {{ field(section ~ '.alt', 'Описание фотографии', item.alt, 160) }}{% endif %}
+  <label>{{ 'Ссылка на фото' if section == 'team' else 'Прямая ссылка на медиа' }}<input name="{{ section }}.url" value="{{ item.url|default('') }}" maxlength="900" placeholder="https://…" data-sw-media{% if section == 'media' %} required{% endif %}></label>
+  <button type="button" class="secondary" data-sw-check>Проверить ссылку</button>
+  <p role="status" data-sw-media-status></p>
+{% endif %}
+<div class="sw-row-actions">
+  <button type="button" class="secondary" data-sw-up>Выше</button>
+  <button type="button" class="secondary" data-sw-down>Ниже</button>
+  <button type="button" class="secondary" data-sw-remove>Убрать</button>
+</div>
+</div>
+{% endmacro %}
+{% macro list(section, button) %}
+<div data-sw-list data-limit="{{ limits[section] }}">
+  <div data-sw-rows>{% for item in content[section] %}{{ row(section, item) }}{% endfor %}</div>
+  <template>{{ row(section, {}) }}</template>
+  <button type="button" class="secondary sw-add" data-sw-add>+ {{ button }}</button>
+</div>
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='school_editor.css') }}">
+<script defer src="{{ url_for('static', filename='school_editor.js') }}"></script>
+{% set messages = {'save':'Черновик сохранён.', 'publish':'Сайт опубликован.', 'unpublish':'Сайт снят с публикации. Черновик сохранён.', 'delete':'Сайт удалён. Организация и её данные не изменены.'} %}
+{% set changed = request.args.get('saved') %}
+<section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}">
+<header class="sw-header"><div><p class="sw-kicker">САЙТ ШКОЛЫ</p><h1>Редактор сайта</h1>
+<p><code>{{ url_for('school_website', slug=organization.slug) }}</code> <span class="sw-status">{{ 'Опубликован' if site and site.published else 'Черновик' }}</span></p>
+{% if site and site.published %}<a href="{{ url_for('school_website', slug=organization.slug) }}" target="_blank" rel="noopener noreferrer">Открыть опубликованный сайт</a>{% endif %}
+</div><div class="sw-actions">
+<button form="sw-form" type="submit" name="action" value="save" class="secondary">Сохранить черновик</button>
+<button form="sw-form" type="submit" name="action" value="publish">Опубликовать</button>
+</div></header>
+{% if error %}<p class="sw-notice" role="alert">{{ error }}</p>{% elif changed in messages %}<p class="sw-notice" role="status">{{ messages[changed] }}</p>{% endif %}
+<div class="sw-grid">
+<form method="post" id="sw-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="revision" value="{{ site.revision if site else '' }}">
+<details open class="sw-panel"><summary>Первый экран</summary><div class="sw-fields">
+{{ input_text('headline', 'Заголовок') }}<h3>Фото и видео</h3>{{ list('media', 'Добавить медиа') }}<h3>Кнопки и ссылки</h3>{{ list('buttons', 'Добавить кнопку') }}</div></details>
+<details class="sw-panel"><summary>Банк инициатив</summary><div class="sw-fields">{{ input_text('idea_title','Заголовок формы') }}
+<p>Форма использует настройки «Банка инициатив». Имена и классы в ней не собираются.</p>
+<a href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">Открыть Банк инициатив</a></div></details>
+<details class="sw-panel"><summary>Что мы делаем?</summary><div class="sw-fields">{{ input_text('news_title','Заголовок блока') }}{{ input_text('news_intro','Описание блока') }}{{ list('news', 'Добавить карточку') }}</div></details>
+<details class="sw-panel"><summary>Команда ШУС</summary><div class="sw-fields">{{ input_text('team_title','Заголовок блока') }}{{ input_text('team_intro','Описание блока') }}
+<p>Карточки сайта не связаны с аккаунтами и правами. Используйте только согласованные для публикации данные и фотографии.</p>
+{{ list('team', 'Добавить участника') }}</div></details>
+<details class="sw-panel"><summary>Подвал</summary><div class="sw-fields">{{ input_text('footer','Текст подвала') }}{{ list('social', 'Добавить ссылку') }}</div></details>
+</form>
+<section class="sw-panel sw-preview" aria-labelledby="sw-preview-title">
+<div class="sw-preview-head"><h2 id="sw-preview-title">Предпросмотр</h2><div class="sw-actions" role="group" aria-label="Ширина предпросмотра"><button type="button" class="secondary" data-sw-width="phone" aria-pressed="true">Телефон</button><button type="button" class="secondary" data-sw-width="desktop" aria-pressed="false">Компьютер</button></div></div>
+<p>От обложки до подвала. Пролистайте страницу, чтобы увидеть все блоки.</p>
+<button type="submit" form="sw-form" formaction="{{ url_for('school_website_preview', organization_id=organization.id) }}" formtarget="school-preview" formmethod="post" class="secondary" data-sw-preview>Обновить предпросмотр</button>
+<iframe class="sw-frame" name="school-preview" title="Предпросмотр страницы школы" sandbox="allow-scripts" src="{{ url_for('school_website_preview', organization_id=organization.id) }}"></iframe>
+</section>
+</div>
+{% if site %}<details class="sw-panel sw-danger"><summary>Управление публикацией</summary><div class="sw-fields">
+{% if site.published %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ site.revision }}"><button type="submit" name="action" value="unpublish" class="secondary">Снять с публикации</button></form>{% endif %}
+{% if role == 'owner' %}<details><summary>Удалить сайт</summary><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ site.revision }}"><p>Черновик и опубликованная версия будут удалены. Аккаунты, идеи и настройки организации сохранятся.</p>
+<label>Чтобы подтвердить, введите <code>{{ organization.slug }}</code><input name="confirm" required></label>
+<button type="submit" name="action" value="delete" class="danger">Удалить сайт</button></form></details>{% endif %}
+</div></details>{% endif %}
+</section>
+{% endblock %}

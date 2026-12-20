@@ -403,3 +403,11 @@ class MobileAccessToken(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     session_version = db.Column(db.Integer, nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+
+
+class SchoolWebsite(db.Model):
+    __tablename__ = "school_websites"
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    draft = db.Column(db.JSON, nullable=False)
+    published = db.Column(db.JSON, nullable=True)
+    revision = db.Column(db.String(32), nullable=False)

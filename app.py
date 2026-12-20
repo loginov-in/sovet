@@ -38,6 +38,7 @@ def create_app(config=None):
         MOBILE_AUTH_REDIRECT_URI=os.getenv("MOBILE_AUTH_REDIRECT_URI", ""),
         MOBILE_ANDROID_PACKAGE=os.getenv("MOBILE_ANDROID_PACKAGE", ""),
         MOBILE_ANDROID_CERT_SHA256=os.getenv("MOBILE_ANDROID_CERT_SHA256", ""),
+        SCHOOL_MEDIA_HOSTS=os.getenv("SCHOOL_MEDIA_HOSTS", ""),
     )
     if config:
         app.config.update(config)
@@ -62,6 +63,8 @@ def create_app(config=None):
     def upload_limit():
         if request.endpoint in ('upload_avatar', 'upload_organization_logo'):
             request.max_content_length = 14 * 1024 * 1024 + 65536
+        if request.endpoint in ("school_website_editor", "school_website_preview"):
+            request.max_content_length = 192 * 1024
 
     init_account(app)
     from organizations import init_organizations
@@ -72,6 +75,8 @@ def create_app(config=None):
     init_events(app)
     from initiatives import init_initiatives
     init_initiatives(app)
+    from school_website import init_school_website
+    init_school_website(app)
     from council import init_council
     init_council(app)
     from tasks import init_tasks
