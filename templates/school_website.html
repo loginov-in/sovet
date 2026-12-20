@@ -53,13 +53,29 @@
  </div>
  <p data-school-empty{% if content.news %} hidden{% endif %}>В этой рубрике пока нет публикаций.</p>
 </section>
-<section class="school-section school-team-section" id="team"><h2>{{ content.team_title }}</h2><p>{{ content.team_intro }}</p>
- <div class="school-team">
- {% for item in content.team %}<article>
- {% if item.url %}{{ media(item,item.name) }}{% else %}<div class="school-portrait-placeholder" aria-hidden="true">{{ item.name[:1] }}</div>{% endif %}
+<section class="school-section school-team-section" id="team" aria-labelledby="school-team-title" data-school-team>
+<h2 id="school-team-title">{{ content.team_title }}</h2><p>{{ content.team_intro }}</p>
+{% if content.team %}
+ <div class="school-team" id="school-team-track" data-school-team-track{% if content.team|length == 1 %} data-single{% else %} tabindex="0" role="region" aria-label="Карточки участников"{% endif %}>
+ {% for item in content.team %}<article data-school-member>
+ {% if item.url %}{{ media(item,'') }}{% else %}<div class="school-portrait-placeholder" aria-hidden="true">{{ item.name[:1] }}</div>{% endif %}
  <h3>{{ item.name }}</h3><p>{{ item.role }}</p>
- </article>{% else %}<p>Состав команды пока не опубликован.</p>{% endfor %}
+ </article>{% endfor %}
  </div>
+ {% if content.team|length > 1 %}
+ <div class="school-team-controls" data-school-team-controls hidden>
+   <span data-school-team-position aria-live="polite" aria-atomic="true"></span>
+   <div role="group" aria-label="Листать участников">
+     <button type="button" data-school-team-prev aria-label="Предыдущий участник" aria-controls="school-team-track" aria-disabled="true">
+       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+     </button>
+     <button type="button" data-school-team-next aria-label="Следующий участник" aria-controls="school-team-track">
+       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+     </button>
+   </div>
+ </div>
+ {% endif %}
+{% else %}<p>Состав команды пока не опубликован.</p>{% endif %}
 </section>
 <footer class="school-footer" id="footer"><span aria-hidden="true">♥</span><p>{{ content.footer }}</p>
  {% if content.social %}<nav aria-label="Социальные сети">{% for item in content.social %}{{ link(item) }}{% endfor %}</nav>{% endif %}
