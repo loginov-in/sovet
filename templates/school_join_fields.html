@@ -1,0 +1,18 @@
+{% macro fields(values, preview=false) %}
+{% if not preview %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+<div class="school-sheet-name">
+  <label>Имя<input name="first_name" autocomplete="given-name" value="{{ values.first_name|default('') }}" maxlength="60" required></label>
+  <label>Фамилия<input name="last_name" autocomplete="family-name" value="{{ values.last_name|default('') }}" maxlength="60" required></label>
+</div>
+<label>Класс<input name="school_class" placeholder="Например, 8А" value="{{ values.school_class|default('') }}" maxlength="16" required></label>
+<label>Юзернейм для связи<input name="username" placeholder="@username" autocapitalize="none" spellcheck="false" value="{{ values.username|default('') }}" maxlength="33" required></label>
+<p class="school-sheet-privacy">Эти данные увидят только ответственные за сайт ШУС. Аккаунт автоматически не создаётся.</p>
+{% endmacro %}
+{% macro confirmation(title, text, id, hidden=false) %}
+<div class="school-sheet-result" data-sheet-result{% if hidden %} hidden{% endif %}>
+  <span class="school-sheet-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="m5 12 5 5L19 7"/></svg></span>
+  <h2 id="{{ id }}" tabindex="-1">{{ title }}</h2>
+  <p>{{ text }}</p>
+  <button type="button" class="school-button school-button-primary" data-sheet-close>Готово</button>
+</div>
+{% endmacro %}

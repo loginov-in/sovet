@@ -1,0 +1,23 @@
+{% extends 'settings_shell.html' %}
+{% block title %}Заявки на вступление — SOVET{% endblock %}
+{% block content %}
+<section class="card">
+<p><a href="{{ url_for('school_website_editor', organization_id=organization.id) }}">← Редактор сайта</a></p>
+<h1>Заявки на вступление</h1>
+<p>Эти заявки не создают аккаунты. Используйте юзернейм, чтобы связаться с учеником, и удаляйте заявки, когда они больше не нужны.</p>
+{% if not rows.items %}<p>Пока нет заявок.</p>{% endif %}
+<ul>
+{% for entry in rows.items %}
+<li><strong>{{ entry.first_name }} {{ entry.last_name }}</strong> · {{ entry.school_class }} · {{ entry.username }}
+<details><summary>Удалить заявку</summary><form method="post" action="{{ url_for('school_join_delete', organization_id=organization.id, request_id=entry.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button type="submit" class="danger">Удалить без восстановления</button>
+</form></details></li>
+{% endfor %}
+</ul>
+<nav aria-label="Страницы заявок">
+{% if rows.has_prev %}<a href="{{ url_for('school_join_requests', organization_id=organization.id, page=rows.prev_num) }}">Назад</a>{% endif %}
+{% if rows.has_next %}<a href="{{ url_for('school_join_requests', organization_id=organization.id, page=rows.next_num) }}">Дальше</a>{% endif %}
+</nav>
+</section>
+{% endblock %}

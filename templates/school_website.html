@@ -11,10 +11,15 @@
 {% if item.kind == 'video' %}<video src="{{ item.url }}" controls playsinline preload="metadata" aria-label="{{ alt or 'Видео' }}"></video>
 {% else %}<img src="{{ item.url }}" alt="{{ alt }}" decoding="async"{% if lazy %} loading="lazy"{% endif %}>{% endif %}
 {% endmacro %}
-{% macro link(item, class='') %}
+{% macro link(item, class='', number=none) %}
+{% if number is not none and item.action|default('link') == 'join' %}
+  {% if preview %}<button type="button" class="{{ class }}" data-sheet-open="join-sheet-{{ number }}">{{ item.label }}</button>
+  {% elif not join_enabled %}<button type="button" class="{{ class }}" disabled>Приём заявок закрыт</button>
+  {% else %}<a class="{{ class }}" data-sheet-open="join-sheet-{{ number }}" href="{{ url_for('school_join', slug=organization.slug, button_id=number) }}">{{ item.label }}</a>{% endif %}
+{% else %}
 {% if preview and not item.url.startswith('#') %}<span class="{{ class }}">{{ item.label }}</span>
 {% else %}<a class="{{ class }}" href="{{ item.url }}" rel="noopener noreferrer">{{ item.label }}</a>{% endif %}
-{% endmacro %}
+{% endif %}{% endmacro %}
 {% macro brand_symbol() %}
 <svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12V4h13M3 16v12h16M21 4h11v13M24 20h10v10H24z"/></svg>
 {% endmacro %}
@@ -40,11 +45,11 @@
   {% for item in content.media %}<div class="school-hero-image">{{ media(item,item.alt,false) }}</div>{% endfor %}
   </div>{% else %}<div class="school-hero-placeholder" aria-hidden="true"></div>{% endif %}
   {% if content.buttons %}<nav class="school-hero-links" aria-label="Быстрые ссылки">
-  {% for item in content.buttons %}{{ link(item,'school-button school-button-primary' if loop.last else 'school-button school-button-outline') }}{% endfor %}
+  {% for item in content.buttons %}{{ link(item,'school-button school-button-primary' if loop.last else 'school-button school-button-outline', loop.index) }}{% endfor %}
   </nav>
   <nav class="school-pc-only school-pc-hero-links" aria-label="Быстрые ссылки">
     {% for item in content.buttons[-1:] + content.buttons[:-1] %}
-      {{ link(item,'school-button school-button-primary' if loop.first else 'school-button school-button-outline') }}
+      {{ link(item,'school-button school-button-primary' if loop.first else 'school-button school-button-outline', content.buttons|length if loop.first else loop.index0) }}
     {% endfor %}
   </nav>{% endif %}</div>
  </div>
@@ -52,13 +57,17 @@
 <section class="school-section" id="idea"><h2>{{ content.idea_title }}</h2>
  <p class="school-pc-only school-pc-idea-intro">Расскажи, что можно изменить в школе и как.</p>
  {% set can_submit = organization.public_ideas_enabled and not preview %}
- <form method="post" action="{{ url_for('public_idea_form', slug=organization.slug) }}" class="school-idea-form">
+ <form method="post" action="{{ url_for('public_idea_form', slug=organization.slug) }}" class="school-idea-form"{% if can_submit %} data-school-ajax="idea"{% endif %}>
   {% if can_submit %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
   <label><span class="school-sr">Название идеи</span><input type="text" name="title" placeholder="Название идеи" maxlength="200" required{% if not can_submit %} disabled{% endif %}></label>
   <label><span class="school-sr">Описание идеи</span><textarea name="description" placeholder="Я предлагаю" maxlength="3000" required{% if not can_submit %} disabled{% endif %}></textarea></label>
   <p>Не указывайте имена, контакты и другие личные данные.</p>
   <button class="school-button school-button-primary" type="submit"{% if not can_submit %} disabled{% endif %}>Отправить</button>
+  <p class="school-idea-feedback" data-sheet-error role="alert" hidden></p>
  </form>
+ {% if preview and organization.public_ideas_enabled %}
+ <button type="button" class="school-button school-button-outline" data-sheet-open="idea-sheet">Показать подтверждение</button>
+ {% endif %}
  {% if not organization.public_ideas_enabled %}<p class="school-idea-closed">Сейчас приём идей закрыт.</p>{% endif %}
 </section>
 <section class="school-section" id="news"><h2>{{ content.news_title }}</h2><p>{{ content.news_intro }}</p>
@@ -103,4 +112,27 @@
  {% if content.social %}<nav aria-label="Социальные сети">{% for item in content.social %}{{ link(item) }}{% endfor %}</nav>{% endif %}
 </footer>
 </main>
+{% from 'school_join_fields.html' import fields as join_fields, confirmation %}
+{% for number,item in (joins.items() if preview or join_enabled else []) %}
+<dialog id="join-sheet-{{ number }}" class="school-sheet" aria-labelledby="join-title-{{ number }}">
+ <div data-sheet-inputs>
+  <h2 id="join-title-{{ number }}" tabindex="-1">{{ item.sheet_title }}</h2>
+  <p class="school-sheet-intro">{{ item.sheet_intro }}</p>
+  <form class="school-sheet-fields" method="post"{% if not preview %} action="{{ url_for('school_join', slug=organization.slug, button_id=number) }}" data-school-ajax="join"{% endif %}>
+   {{ join_fields({}, preview) }}
+   <p data-sheet-error role="alert" hidden></p>
+   <button type="{{ 'button' if preview else 'submit' }}" class="school-button school-button-primary"{% if preview %} disabled{% endif %}>{{ item.sheet_submit }}</button>
+   {% if preview %}<p>Предпросмотр. Заявка не отправляется.</p>{% endif %}
+  </form>
+ </div>
+ {{ confirmation("Заявка на вступление отправлена", item.sheet_success, "join-success-" ~ number, true) }}
+ <button type="button" class="school-sheet-close" data-sheet-close aria-label="Закрыть">×</button>
+</dialog>
+{% endfor %}
+{% if organization.public_ideas_enabled %}
+<dialog id="idea-sheet" class="school-sheet school-sheet-confirmation" aria-labelledby="idea-sheet-title">
+ {{ confirmation("Идея отправлена в Банк инициатив", "Спасибо! Совет рассмотрит твоё предложение.", "idea-sheet-title") }}
+ <button type="button" class="school-sheet-close" data-sheet-close aria-label="Закрыть">×</button>
+</dialog>
+{% endif %}
 </body></html>

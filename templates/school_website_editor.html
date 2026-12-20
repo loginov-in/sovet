@@ -18,7 +18,21 @@
 <div class="sw-row-body">
 {% if section in ('buttons', 'social') %}
   {{ field(section ~ '.label', 'Подпись', item.label, 60, true) }}
-  {{ field(section ~ '.url', 'Ссылка', item.url, 900, true, 'https://… или #team') }}
+  {% if section == 'buttons' %}
+    <label>Действие кнопки<select name="buttons.action" data-sw-button-action>
+      <option value="link"{% if item.action|default('link') != 'join' %} selected{% endif %}>Перейти по ссылке</option>
+      <option value="join"{% if item.action|default('link') == 'join' %} selected{% endif %}>Открыть форму вступления</option>
+    </select></label>
+    <div class="sw-fields" data-sw-button-link>{{ field('buttons.url', 'Ссылка', item.url, 900, item.action|default('link') != 'join', 'https://… или #team') }}</div>
+    <div class="sw-fields" data-sw-button-join>
+      {{ field('buttons.sheet_title', 'Заголовок окна', item.sheet_title, join_copy.sheet_title[1], false, join_copy.sheet_title[0]) }}
+      {{ field('buttons.sheet_intro', 'Описание окна', item.sheet_intro, join_copy.sheet_intro[1], false, join_copy.sheet_intro[0]) }}
+      {{ field('buttons.sheet_submit', 'Текст отправки', item.sheet_submit, join_copy.sheet_submit[1], false, join_copy.sheet_submit[0]) }}
+      {{ field('buttons.sheet_success', 'После отправки', item.sheet_success, join_copy.sheet_success[1], false, join_copy.sheet_success[0]) }}
+    </div>
+  {% else %}
+    {{ field(section ~ '.url', 'Ссылка', item.url, 900, true, 'https://… или #team') }}
+  {% endif %}
 {% elif section == 'news' %}
   {{ field('news.title', 'Заголовок карточки', item.title, 160, true) }}
   <label>Рубрика<select name="news.category">{% for category in categories %}<option{% if item.category|default('') == category %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
@@ -92,7 +106,8 @@
 {% for id, label in sections %}<button type="button" role="tab" id="sw-tab-{{ id }}" aria-controls="sw-section-{{ id }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-sw-tab="{{ id }}">{{ label }}</button>{% endfor %}
 </div>
 <section class="sw-panel sw-section" id="sw-section-cover" data-sw-section="cover"><h2>Обложка</h2><div class="sw-fields">
-{{ input_text('headline', 'Заголовок') }}<h3>Фото и видео</h3>{{ list('media', 'Добавить медиа') }}<h3>Кнопки и ссылки</h3>{{ list('buttons', 'Добавить кнопку') }}</div></section>
+{{ input_text('headline', 'Заголовок') }}<h3>Фото и видео</h3>{{ list('media', 'Добавить медиа') }}<h3>Кнопки и ссылки</h3>{{ list('buttons', 'Добавить кнопку') }}
+<a href="{{ url_for('school_join_requests', organization_id=organization.id) }}">Заявки на вступление</a></div></section>
 <section class="sw-panel sw-section" id="sw-section-ideas" data-sw-section="ideas"><h2>Банк инициатив</h2><div class="sw-fields">{{ input_text('idea_title','Заголовок формы') }}
 <p>Форма использует настройки «Банка инициатив». Имена и классы в ней не собираются.</p>
 <a href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">Открыть Банк инициатив</a></div></section>
@@ -111,7 +126,7 @@
 </div>
 {% if site %}<details class="sw-panel sw-danger"><summary>Управление публикацией</summary><div class="sw-fields">
 {% if site.published %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ site.revision }}"><button type="submit" name="action" value="unpublish" class="secondary">Снять с публикации</button></form>{% endif %}
-{% if role == 'owner' %}<details><summary>Удалить сайт</summary><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ site.revision }}"><p>Черновик и опубликованная версия будут удалены. Аккаунты, идеи и настройки организации сохранятся.</p>
+{% if role == 'owner' %}<details><summary>Удалить сайт</summary><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ site.revision }}"><p>Черновик, публикация и заявки на вступление будут удалены. Аккаунты и идеи сохранятся.</p>
 <label>Чтобы подтвердить, введите <code>{{ organization.slug }}</code><input name="confirm" required></label>
 <button type="submit" name="action" value="delete" class="danger">Удалить сайт</button></form></details>{% endif %}
 </div></details>{% endif %}

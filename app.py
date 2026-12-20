@@ -39,6 +39,7 @@ def create_app(config=None):
         MOBILE_ANDROID_PACKAGE=os.getenv("MOBILE_ANDROID_PACKAGE", ""),
         MOBILE_ANDROID_CERT_SHA256=os.getenv("MOBILE_ANDROID_CERT_SHA256", ""),
         SCHOOL_MEDIA_HOSTS=os.getenv("SCHOOL_MEDIA_HOSTS", ""),
+        SCHOOL_JOIN_ENABLED=os.getenv("SCHOOL_JOIN_ENABLED") == "true",
     )
     if config:
         app.config.update(config)
@@ -69,6 +70,8 @@ def create_app(config=None):
             request.max_content_length = 14 * 1024 * 1024 + 65536
         if request.endpoint in ("school_website_editor", "school_website_preview"):
             request.max_content_length = 192 * 1024
+        if request.endpoint == "school_join" and request.method == "POST":
+            request.max_content_length = 8192
 
     init_account(app)
     from organizations import init_organizations

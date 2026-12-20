@@ -51,6 +51,13 @@ if (schoolEditor) {
     row.querySelectorAll("[data-sw-source-pane]").forEach(pane => { pane.hidden = pane.dataset.swSourcePane !== mode; });
   }
   function describeRow(row) {
+    const buttonAction = row.querySelector("[data-sw-button-action]");
+    if (buttonAction) {
+      const join = buttonAction.value === "join";
+      row.querySelector("[data-sw-button-link]").hidden = join;
+      row.querySelector("[data-sw-button-join]").hidden = !join;
+      row.querySelector("[name='buttons.url']").required = !join;
+    }
     const section = row.dataset.section;
     const kind = row.querySelector("[data-sw-kind]")?.value;
     const url = row.querySelector("[data-sw-media]")?.value.trim() || "";
@@ -246,4 +253,21 @@ if (schoolEditor) {
     }
     if (list) sync(list);
   });
+  // The frame still cannot run scripts or submit forms. Bind only these
+  // inert preview controls from the trusted parent document.
+  const previewFrame = schoolEditor.querySelector(".sw-frame");
+  function bindPreviewSheets() {
+    const doc = previewFrame.contentDocument;
+    if (!doc || doc.documentElement.dataset.sheetPreviewBound) return;
+    doc.documentElement.dataset.sheetPreviewBound = "true";
+    doc.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-sheet-open], [data-sheet-close]");
+      if (!target) return;
+      if (target.hasAttribute("data-sheet-close")) target.closest("dialog")?.close();
+      else doc.getElementById(target.dataset.sheetOpen)?.showModal();
+    });
+  }
+  previewFrame.addEventListener("load", bindPreviewSheets);
+  bindPreviewSheets();
+
 }

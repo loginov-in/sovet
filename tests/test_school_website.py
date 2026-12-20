@@ -234,3 +234,64 @@ def test_school_website_team_limit_is_twenty(setup):
     assert post(owner, editor, **over_limit).status_code == 400
     assert revision(app, org) == saved_revision
     assert site.get(public).text.count("<article data-school-member") == 20
+
+
+def test_join_is_opt_in_private_and_separate_from_ideas(setup):
+    from models import SchoolJoinRequest
+    app, (org, other, _) = setup
+    owner = login(app, "owner")
+    member = login(app, "member")
+    outsider = login(app, "outside")
+    visitor = app.test_client()
+    editor = f"/workspace/{org}/website"
+    inbox = editor + "/applications"
+    public = "/website/school/a"
+    join = public + "/join/2"
+    ajax = {"Accept": "application/json"}
+    draft = {
+        "buttons.label": ["Состав ШУС", "Стать участником"],
+        "buttons.url": ["#team", ""],
+        "buttons.action": ["link", "join"],
+        "buttons.sheet_title": ["", "Вступить в совет"],
+    }
+    preview = post(owner, editor + "/preview", **fields(**draft))
+    assert preview.status_code == 200 and "Вступить в совет" in preview.text
+    assert "form-action 'none'" in preview.headers["Content-Security-Policy"]
+    assert post(owner, editor, **fields(action="publish", **draft)).status_code == 400
+    assert visitor.get(join).status_code == 404
+
+    app.config["SCHOOL_JOIN_ENABLED"] = True
+    assert post(owner, editor, **fields(action="publish", **draft)).status_code == 303
+    assert visitor.get(join).status_code == 200
+    assert visitor.get(public + "/join/1").status_code == 404
+    html = visitor.get(public).text
+    assert 'href="#team"' in html and f'href="{join}"' in html
+    assert 'id="join-sheet-2"' in html
+    applicant = dict(first_name="Тест", last_name="Примеров", school_class="8Т", username="@test_member")
+    assert visitor.post(join, data=applicant, headers=ajax).status_code == 400
+    csrf = token(visitor, join)
+    assert visitor.post(join, data={**applicant, "csrf_token": csrf, "username": "https://example.org/"}, headers=ajax).status_code == 400
+    for _ in range(2):
+        r = visitor.post(join, data={**applicant, "csrf_token": csrf}, headers=ajax)
+        assert r.status_code == 200 and r.json == {"ok": True}
+    assert "Примеров" not in visitor.get(public).text
+    assert visitor.get(inbox).status_code == 302
+    assert member.get(inbox).status_code == 403
+    assert outsider.get(inbox).status_code == 404
+    assert "no-store" in owner.get(inbox).headers["Cache-Control"]
+    assert "Примеров" in owner.get(inbox).text
+
+    assert post(owner, f"/workspace/{org}/initiatives/intake", state="open").status_code == 303
+    idea = visitor.post("/ideas/a", data={"title": "Тест идеи", "description": "Без контактов", "csrf_token": csrf}, headers=ajax)
+    assert idea.status_code == 200 and idea.json == {"ok": True}
+    with app.app_context():
+        entry = db.session.scalars(select(SchoolJoinRequest)).one()
+        entry_id = entry.id
+        assert db.session.scalars(select(PublicIdea)).one().title == "Тест идеи"
+    assert "Тест идеи" not in owner.get(inbox).text
+    assert post(outsider, f"/workspace/{other}/website/applications/{entry_id}/delete").status_code == 404
+    assert post(member, inbox + f"/{entry_id}/delete").status_code == 403
+    assert post(owner, inbox + f"/{entry_id}/delete").status_code == 303
+    assert "Примеров" not in owner.get(inbox).text
+    assert post(owner, editor, action="unpublish", revision=revision(app, org)).status_code == 303
+    assert visitor.get(join).status_code == 404
