@@ -7,7 +7,15 @@
 <label>{{ title }}<input name="{{ key }}" value="{{ val|default('') }}" maxlength="{{ limit }}" placeholder="{{ placeholder }}"{% if required %} required{% endif %}></label>
 {% endmacro %}
 {% macro row(section, item) %}
-<div class="sw-row" data-sw-row>
+{% set title = item.label|default('') or item.title|default('') or item.name|default('') or item.alt|default('') %}
+{% set types = {'buttons':'Кнопка','social':'Ссылка','team':'Участник','news':'Публикация','media':'Фото' if item.kind|default('') != 'video' else 'Видео'} %}
+<details class="sw-row" data-sw-row data-section="{{ section }}" data-label="{{ types[section] }}">
+<summary class="sw-card-summary">
+  <span class="sw-card-chip" data-sw-card-chip>{{ types[section] }}</span>
+  <span class="sw-card-title" data-sw-card-title>{{ title or types[section] }}</span>
+  <span class="sw-card-chevron" aria-hidden="true"></span>
+</summary>
+<div class="sw-row-body">
 {% if section in ('buttons', 'social') %}
   {{ field(section ~ '.label', 'Подпись', item.label, 60, true) }}
   {{ field(section ~ '.url', 'Ссылка', item.url, 900, true, 'https://… или #team') }}
@@ -20,18 +28,30 @@
   {{ field('team.role', 'Должность на сайте', item.role, 100, true) }}
 {% endif %}
 {% if section in ('media','news','team') %}
-  {% if section == 'team' %}<input type="hidden" name="team.kind" value="photo" data-sw-kind>
-  {% else %}<label>Тип медиа<select name="{{ section }}.kind" data-sw-kind><option value="photo">Фото</option><option value="video"{% if item.kind|default('') == 'video' %} selected{% endif %}>Видео</option></select></label>
-  {{ field(section ~ '.alt', 'Описание фотографии', item.alt, 160) }}{% endif %}
-  <label>{{ 'Ссылка на фото' if section == 'team' else 'Прямая ссылка на медиа' }}<input name="{{ section }}.url" value="{{ item.url|default('') }}" maxlength="900" placeholder="https://…" data-sw-media{% if section == 'media' %} required{% endif %}></label>
-  <label class="sw-upload">Или загрузить файл
+  <div class="sw-source" data-sw-source>
+  <p class="sw-source-heading">{{ 'Фото участника' if section == 'team' else 'Фото или видео' }}</p>
+  <div class="sw-segment" role="group" aria-label="Источник медиа" data-sw-source-controls hidden>
+    <button type="button" class="secondary" data-sw-source-mode="file" aria-pressed="false">Файл</button>
+    <button type="button" class="secondary" data-sw-source-mode="link" aria-pressed="false">По ссылке</button>
+  </div>
+  <div class="sw-fields sw-source-fields" data-sw-source-pane="link">
+    {% if section == 'team' %}<input type="hidden" name="team.kind" value="photo" data-sw-kind>
+    {% else %}<label>Тип медиа<select name="{{ section }}.kind" data-sw-kind><option value="photo">Фото</option><option value="video"{% if item.kind|default('') == 'video' %} selected{% endif %}>Видео</option></select></label>{% endif %}
+    <label>{{ 'Ссылка на фото' if section == 'team' else 'Прямая ссылка на медиа' }}<input name="{{ section }}.url" value="{{ item.url|default('') }}" maxlength="900" placeholder="https://…" data-sw-media{% if section == 'media' %} required{% endif %}></label>
+    <button type="button" class="secondary" data-sw-check>Проверить ссылку</button>
+  </div>
+  <div class="sw-fields sw-source-fields" data-sw-source-pane="file">
+  <p class="sw-help" data-sw-file-attached hidden>Файл прикреплён. Можно выбрать другой.</p>
+  <label class="sw-upload">Выбрать файл
     <input type="file" class="sw-file" data-sw-file
       aria-label="{{ 'Загрузить фото участника' if section == 'team' else 'Загрузить фото или видео' }}"
       accept="image/jpeg,image/png,image/webp,image/avif,image/gif{% if section != 'team' %},video/mp4,video/webm{% endif %}">
   </label>
-  <p>Фото до 8 МБ · {% if section == 'team' %}JPG, PNG, WebP, AVIF, GIF{% else %}видео MP4/WebM до 25 МБ{% endif %}.</p>
-  <button type="button" class="secondary" data-sw-check>Проверить ссылку</button>
+  <p class="sw-help">Фото до 8 МБ{% if section != 'team' %} · видео MP4/WebM до 25 МБ{% endif %}.</p>
+  </div>
   <p role="status" data-sw-media-status></p>
+  </div>
+  {% if section != 'team' %}<div data-sw-photo-description>{{ field(section ~ '.alt', 'Описание фотографии', item.alt, 160) }}</div>{% endif %}
 {% endif %}
 <div class="sw-row-actions">
   <button type="button" class="secondary" data-sw-up>Выше</button>
@@ -39,12 +59,14 @@
   <button type="button" class="secondary" data-sw-remove>Убрать</button>
 </div>
 </div>
+</details>
 {% endmacro %}
 {% macro list(section, button) %}
 <div data-sw-list data-limit="{{ limits[section] }}">
   <div data-sw-rows>{% for item in content[section] %}{{ row(section, item) }}{% endfor %}</div>
   <template>{{ row(section, {}) }}</template>
   <button type="button" class="secondary sw-add" data-sw-add>+ {{ button }}</button>
+  <p class="sw-help" data-sw-limit hidden>Максимум: {{ limits[section] }}.</p>
 </div>
 {% endmacro %}
 {% block content %}
@@ -52,9 +74,10 @@
 <script defer src="{{ url_for('static', filename='school_editor.js') }}"></script>
 {% set messages = {'save':'Черновик сохранён.', 'publish':'Сайт опубликован.', 'unpublish':'Сайт снят с публикации. Черновик сохранён.', 'delete':'Сайт удалён. Организация и её данные не изменены.'} %}
 {% set changed = request.args.get('saved') %}
+{% set sections = [('cover','Обложка'), ('ideas','Идеи'), ('news','Публикации'), ('team','Команда ШУС'), ('footer','Подвал')] %}
 <section class="sw-editor" data-sw-editor data-org="{{ organization.id }}" data-photo="{{ url_for('school_media_resolve', kind='photo') }}" data-video="{{ url_for('school_media_resolve', kind='video') }}" data-upload-photo="{{ url_for('school_media_upload', kind='photo') }}" data-upload-video="{{ url_for('school_media_upload', kind='video') }}">
 <header class="sw-header"><div><p class="sw-kicker">САЙТ ШКОЛЫ</p><h1>Редактор сайта</h1>
-<p><code>{{ url_for('school_website', slug=organization.slug) }}</code> <span class="sw-status">{{ 'Опубликован' if site and site.published else 'Черновик' }}</span></p>
+<p class="sw-meta"><span class="sw-status">{{ 'Опубликован' if site and site.published else 'Черновик' }}</span><span data-sw-dirty hidden>Есть несохранённые изменения</span></p>
 {% if site and site.published %}<a href="{{ url_for('school_website', slug=organization.slug) }}" target="_blank" rel="noopener noreferrer">Открыть опубликованный сайт</a>{% endif %}
 </div><div class="sw-actions">
 <button form="sw-form" type="submit" name="action" value="save" class="secondary">Сохранить черновик</button>
@@ -65,16 +88,19 @@
 <form method="post" id="sw-form">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="revision" value="{{ site.revision if site else '' }}">
-<details open class="sw-panel"><summary>Первый экран</summary><div class="sw-fields">
-{{ input_text('headline', 'Заголовок') }}<h3>Фото и видео</h3>{{ list('media', 'Добавить медиа') }}<h3>Кнопки и ссылки</h3>{{ list('buttons', 'Добавить кнопку') }}</div></details>
-<details class="sw-panel"><summary>Банк инициатив</summary><div class="sw-fields">{{ input_text('idea_title','Заголовок формы') }}
+<div class="sw-tabs" role="tablist" aria-label="Разделы сайта" hidden data-sw-tabs>
+{% for id, label in sections %}<button type="button" role="tab" id="sw-tab-{{ id }}" aria-controls="sw-section-{{ id }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}" data-sw-tab="{{ id }}">{{ label }}</button>{% endfor %}
+</div>
+<section class="sw-panel sw-section" id="sw-section-cover" data-sw-section="cover"><h2>Обложка</h2><div class="sw-fields">
+{{ input_text('headline', 'Заголовок') }}<h3>Фото и видео</h3>{{ list('media', 'Добавить медиа') }}<h3>Кнопки и ссылки</h3>{{ list('buttons', 'Добавить кнопку') }}</div></section>
+<section class="sw-panel sw-section" id="sw-section-ideas" data-sw-section="ideas"><h2>Банк инициатив</h2><div class="sw-fields">{{ input_text('idea_title','Заголовок формы') }}
 <p>Форма использует настройки «Банка инициатив». Имена и классы в ней не собираются.</p>
-<a href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">Открыть Банк инициатив</a></div></details>
-<details class="sw-panel"><summary>Что мы делаем?</summary><div class="sw-fields">{{ input_text('news_title','Заголовок блока') }}{{ input_text('news_intro','Описание блока') }}{{ list('news', 'Добавить карточку') }}</div></details>
-<details class="sw-panel"><summary>Команда ШУС</summary><div class="sw-fields">{{ input_text('team_title','Заголовок блока') }}{{ input_text('team_intro','Описание блока') }}
+<a href="{{ url_for('initiative_dashboard', organization_id=organization.id) }}">Открыть Банк инициатив</a></div></section>
+<section class="sw-panel sw-section" id="sw-section-news" data-sw-section="news"><h2>Что мы делаем?</h2><div class="sw-fields">{{ input_text('news_title','Заголовок блока') }}{{ input_text('news_intro','Описание блока') }}{{ list('news', 'Добавить карточку') }}</div></section>
+<section class="sw-panel sw-section" id="sw-section-team" data-sw-section="team"><h2>Команда ШУС</h2><div class="sw-fields">{{ input_text('team_title','Заголовок блока') }}{{ input_text('team_intro','Описание блока') }}
 <p>Карточки сайта не связаны с аккаунтами и правами. Используйте только согласованные для публикации данные и фотографии.</p>
-{{ list('team', 'Добавить участника') }}</div></details>
-<details class="sw-panel"><summary>Подвал</summary><div class="sw-fields">{{ input_text('footer','Текст подвала') }}{{ list('social', 'Добавить ссылку') }}</div></details>
+{{ list('team', 'Добавить участника') }}</div></section>
+<section class="sw-panel sw-section" id="sw-section-footer" data-sw-section="footer"><h2>Подвал</h2><div class="sw-fields">{{ input_text('footer','Текст подвала') }}{{ list('social', 'Добавить ссылку') }}</div></section>
 </form>
 <section class="sw-panel sw-preview" aria-labelledby="sw-preview-title">
 <div class="sw-preview-head"><h2 id="sw-preview-title">Предпросмотр</h2><div class="sw-actions" role="group" aria-label="Ширина предпросмотра"><button type="button" class="secondary" data-sw-width="phone" aria-pressed="true">Телефон</button><button type="button" class="secondary" data-sw-width="desktop" aria-pressed="false">Компьютер</button></div></div>

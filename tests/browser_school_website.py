@@ -22,25 +22,38 @@ with sync_playwright() as p:
     workspace = owner.url
     owner.goto(workspace + "/website")
     expect(owner.get_by_role("heading", name="Редактор сайта")).to_be_visible()
-    owner.locator("summary").filter(has_text="Команда ШУС").click()
+    tabs = owner.get_by_role("tablist", name="Разделы сайта")
+    cover = tabs.get_by_role("tab", name="Обложка")
+    team_tab = tabs.get_by_role("tab", name="Команда ШУС")
+    expect(cover).to_have_attribute("aria-selected", "true")
+    expect(owner.get_by_label("Подпись").first).to_be_hidden()
+    cover.press("ArrowRight")
+    expect(tabs.get_by_role("tab", name="Идеи")).to_be_focused()
+    expect(owner.get_by_role("tabpanel", name="Идеи")).to_be_visible()
+    expect(owner.get_by_role("tabpanel", name="Обложка")).to_be_hidden()
+    team_tab.click()
     owner.get_by_role("button", name="Добавить участника").click()
     owner.get_by_label("Имя на сайте").fill("Синтетический участник")
     owner.get_by_label("Должность на сайте").fill("Председатель")
+    owner.get_by_role("button", name="По ссылке", exact=True).click()
     owner.get_by_label("Ссылка на фото").fill("/static/school-media/demo.webp")
     owner.get_by_role("button", name="Проверить ссылку").click()
     expect(owner.get_by_text("Ссылка принята.", exact=False)).to_be_visible()
     portrait = io.BytesIO()
     Image.new("RGB", (32, 32), "purple").save(portrait, format="PNG")
+    owner.get_by_role("button", name="Файл", exact=True).click()
+    expect(owner.get_by_label("Ссылка на фото")).to_be_hidden()
     owner.get_by_label("Загрузить фото участника").set_input_files(
         {"name": "portrait.png", "mimeType": "image/png", "buffer": portrait.getvalue()}
     )
     expect(owner.get_by_text("Файл загружен.", exact=False)).to_have_count(1)
     photo_url = owner.get_by_label("Ссылка на фото").input_value()
+    cover.click()
     owner.get_by_role("button", name="Добавить медиа").click()
     owner.get_by_label("Загрузить фото или видео").set_input_files(
         {"name": "school.webm", "mimeType": "video/webm", "buffer": WEBM}
     )
-    expect(owner.get_by_text("Файл загружен.", exact=False)).to_have_count(2)
+    expect(owner.get_by_text("Файл загружен.", exact=False).filter(visible=True)).to_have_count(1)
     video_url = owner.locator('input[name="media.url"]').input_value()
     with owner.expect_response(lambda response: response.url.endswith("/website/preview") and response.request.method == "POST") as result:
         owner.get_by_role("button", name="Обновить предпросмотр").click()
@@ -58,6 +71,11 @@ with sync_playwright() as p:
     assert site.request.get(BASE + photo_url).status == 404
     owner.get_by_role("button", name="Сохранить черновик").click()
     expect(owner.get_by_text("Черновик сохранён.")).to_be_visible()
+    expect(cover).to_have_attribute("aria-selected", "true")
+    team_tab.click()
+    expect(owner.locator("[data-sw-card-title]", has_text="Синтетический участник")).to_be_visible()
+    expect(owner.get_by_label("Имя на сайте")).to_be_hidden()
+    cover.click()
     assert site.goto(public).status == 404
     owner.get_by_role("button", name="Опубликовать", exact=True).click()
     expect(owner.get_by_text("Сайт опубликован.")).to_be_visible()
@@ -76,8 +94,10 @@ with sync_playwright() as p:
     # Two loaded photos overlap only each other, never the title or the links.
     owner.set_viewport_size({"width": 1440, "height": 900})
     owner.goto(workspace + "/website")
-    hero = owner.locator("#sw-form details").first
-    hero.locator('[data-sw-list]').first.locator('[data-sw-remove]').first.click()
+    hero = owner.get_by_role("tabpanel", name="Обложка")
+    old_media = hero.locator('[data-sw-list]').first.locator('[data-sw-row]').first
+    old_media.locator("summary").click()
+    old_media.locator('[data-sw-remove]').click()
     for color in ("darkviolet", "tomato"):
         hero.get_by_role("button", name="Добавить медиа").click()
         row = hero.locator('[data-sw-list]').first.locator('[data-sw-row]').last
@@ -121,4 +141,12 @@ with sync_playwright() as p:
         assert site.goto(public).status == 200
         assert_collage(site, width)
     assert_collage(owner.frame_locator("iframe[name=school-preview]"), 390)
+    # Required fields in a closed card or hidden section remain validated.
+    hero.locator('[data-sw-list]').first.locator('[data-sw-row]').last.locator("summary").click()
+    hero.locator('[data-sw-list]').first.locator('[data-sw-remove]').last.click()
+    hero.get_by_role("button", name="Добавить медиа").click()
+    team_tab.click()
+    owner.get_by_role("button", name="Сохранить черновик").click()
+    expect(cover).to_have_attribute("aria-selected", "true")
+    expect(hero.locator('[data-sw-list]').first.locator('[data-sw-row]').last.locator('[data-sw-media]')).to_be_visible()
     browser.close()
