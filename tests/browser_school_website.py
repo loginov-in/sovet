@@ -73,4 +73,52 @@ with sync_playwright() as p:
     })""")
     owner.set_viewport_size({"width": 390, "height": 844})
     assert owner.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    # Two loaded photos overlap only each other, never the title or the links.
+    owner.set_viewport_size({"width": 1440, "height": 900})
+    owner.goto(workspace + "/website")
+    hero = owner.locator("#sw-form details").first
+    hero.locator('[data-sw-list]').first.locator('[data-sw-remove]').first.click()
+    for color in ("darkviolet", "tomato"):
+        hero.get_by_role("button", name="Добавить медиа").click()
+        row = hero.locator('[data-sw-list]').first.locator('[data-sw-row]').last
+        image = io.BytesIO()
+        Image.new("RGB", (320, 230), color).save(image, format="PNG")
+        row.get_by_label("Описание фотографии").fill(f"Тестовое фото {color}")
+        row.get_by_label("Загрузить фото или видео").set_input_files(
+            {"name": "stage.png", "mimeType": "image/png", "buffer": image.getvalue()}
+        )
+        expect(row.get_by_role("status")).to_contain_text("Файл загружен.")
+    owner.get_by_role("button", name="Опубликовать", exact=True).click()
+    expect(owner.get_by_text("Сайт опубликован.")).to_be_visible()
+
+    def assert_collage(scope, width):
+        cards = scope.locator(".school-hero-media .school-hero-image")
+        expect(cards).to_have_count(2)
+        for image in scope.locator(".school-hero-media img").all():
+            assert image.evaluate("(el) => el.decode().then(() => el.naturalWidth > 0)")
+        geometry = scope.locator(".school-hero-media").evaluate("""(stage) => {
+            const r = (el) => el.getBoundingClientRect().toJSON();
+            const hero = stage.closest('header');
+            return { stage:r(stage), title:r(hero.querySelector('h1')),
+                     links:r(hero.querySelector('nav')),
+                     cards:[...stage.children].map(r) };
+        }""")
+        stage, title, links = [geometry[key] for key in ("stage", "title", "links")]
+        back, front = geometry["cards"]
+        def disjoint(a, b):
+            return a["right"] <= b["left"] or b["right"] <= a["left"] or a["bottom"] <= b["top"] or b["bottom"] <= a["top"]
+        for card in (back, front):
+            assert disjoint(card, title) and disjoint(card, links), (width, geometry)
+            assert stage["left"] <= card["left"] and card["right"] <= stage["right"], (width, geometry)
+            assert stage["top"] <= card["top"] and card["bottom"] <= stage["bottom"], (width, geometry)
+        assert not disjoint(back, front), (width, "Expected a collage")
+        if width < 750:
+            assert title["bottom"] + 10 <= min(back["top"], front["top"])
+            assert max(back["bottom"], front["bottom"]) + 10 <= links["top"]
+
+    for width in (320, 390, 430, 768, 1280, 1440):
+        site.set_viewport_size({"width": width, "height": 900})
+        assert site.goto(public).status == 200
+        assert_collage(site, width)
+    assert_collage(owner.frame_locator("iframe[name=school-preview]"), 390)
     browser.close()
