@@ -1,4 +1,5 @@
 from playwright.sync_api import expect, sync_playwright
+import os
 import re
 import time
 import urllib.request
@@ -14,7 +15,7 @@ else:
     raise RuntimeError("App unavailable")
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(executable_path=os.getenv("SOVET_CHROMIUM_BINARY"))
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.goto("http://127.0.0.1:8000/login")
     page.locator("#login").fill("browser-user")
@@ -61,7 +62,7 @@ with sync_playwright() as p:
     page.locator("#team-search").fill("no matching participant")
     assert page.locator("#team-no-results").is_visible()
     page.locator("#team-search").fill("")
-    page.get_by_role("button",name="Пригласить",exact=True).click()
+    page.get_by_role("button",name="Новое приглашение",exact=True).click()
     assert page.locator("#create-invite").is_visible()
     page.keyboard.press("Escape")
     assert not page.locator("#create-invite").is_visible()
