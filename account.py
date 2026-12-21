@@ -22,6 +22,12 @@ login_manager = LoginManager()
 csrf = CSRFProtect()
 DUMMY_HASH = generate_password_hash("not-a-real-user-password")
 WINDOW_SECONDS = 900
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 128
+
+
+def valid_password_length(password):
+    return MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH
 
 
 def normalize_email(value):
@@ -66,6 +72,10 @@ def init_account(app):
     login_manager.init_app(app)
     login_manager.login_view = "login"
     csrf.init_app(app)
+    app.jinja_env.globals.update(
+        min_password_length=MIN_PASSWORD_LENGTH,
+        max_password_length=MAX_PASSWORD_LENGTH,
+    )
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -127,8 +137,8 @@ def init_account(app):
                 error = "Логин: 3–64 символа, латиница, цифры, точка, дефис или подчёркивание."
             elif re.fullmatch(r"shus-[0-9a-f]{20}", login):
                 error = "Этот формат логина зарезервирован для приглашений по ссылке."
-            elif not 12 <= len(password) <= 128:
-                error = "Пароль должен содержать от 12 до 128 символов."
+            elif not valid_password_length(password):
+                error = f"Пароль должен содержать от {MIN_PASSWORD_LENGTH} до {MAX_PASSWORD_LENGTH} символов."
             elif password != request.form.get("password_confirm", ""):
                 error = "Пароли не совпадают."
             elif not 1 <= len(code) <= 128:

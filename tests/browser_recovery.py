@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = "http://127.0.0.1:8000"
 USER = "browser-recovery-user"
 OLD_PASSWORD = "browser-old-password-1234"
-NEW_PASSWORD = "browser-new-password-1234"
+NEW_PASSWORD = "bR9mN4!s"
 
 
 def cli(*args, input=None):

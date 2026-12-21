@@ -91,11 +91,16 @@ def test_invalid_avatar_and_csrf(setup):
 def test_password_change(setup):
     app, (org, _, ids) = setup
     c = login(app, "owner")
-    assert post(c, f"/workspace/{org}/settings/password", old_password="test-password-1234",
-                new_password="new-test-password-1234", confirm_password="new-test-password-1234").status_code == 303
+    path = f"/workspace/{org}/settings/password"
+    response = post(c, path, old_password="test-password-1234",
+                    new_password="pX2fL9!", confirm_password="pX2fL9!")
+    assert response.status_code == 303
+    assert "8–128 символов" in c.get(response.location).text
+    assert post(c, path, old_password="test-password-1234",
+                new_password="pX2fL9!s", confirm_password="pX2fL9!s").status_code == 303
     other = app.test_client()
     assert other.post("/login", data={"csrf_token": token(other, "/login"), "email": "owner@example.com",
-                                      "password": "new-test-password-1234"}).status_code == 302
+                                      "password": "pX2fL9!s"}).status_code == 302
 
 
 def test_avatar_size_limit(setup):

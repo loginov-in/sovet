@@ -15,9 +15,9 @@
   <label for="code">Код восстановления</label>
   <input id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="128" required>
   <label for="password">Новый пароль</label>
-  <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required>
   <label for="confirm">Повторите пароль</label>
-  <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+  <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required>
   <button type="submit">Сохранить новый пароль</button>
 </form>
 <p class="footer"><a href="{{ url_for('request_password_reset') }}">Нет кода? Запросить восстановление</a></p>

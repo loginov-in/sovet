@@ -10,7 +10,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
-from account import allow_attempt
+from account import allow_attempt, valid_password_length, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH
 from models import Membership, User, UserAvatar, OrganizationLogo, ORGANIZATION_TYPES
 from organizations import organization_required
 from permissions import lock_manager
@@ -219,8 +219,8 @@ def init_settings(app):
         confirm = request.form.get("confirm_password", "")
         if len(old) > 128 or not check_password_hash(user.password_hash, old):
             flash("Неверный текущий пароль.", "error")
-        elif not 12 <= len(new) <= 128 or new != confirm:
-            flash("Новый пароль: 12–128 символов; подтверждение должно совпадать.", "error")
+        elif not valid_password_length(new) or new != confirm:
+            flash(f"Новый пароль: {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} символов; подтверждение должно совпадать.", "error")
         else:
             user.password_hash = generate_password_hash(new)
             user.session_version += 1

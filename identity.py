@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from app import db
-from account import allow_attempt, normalize_identifier, normalize_login
+from account import allow_attempt, normalize_identifier, normalize_login, valid_password_length, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH
 from models import AccountToken, PasswordResetRequest, PASSWORD_RESET_REQUEST_TTL, User, utcnow
 
 
@@ -21,8 +21,8 @@ def init_identity(app):
     @click.password_option()
     def create_account(login, password):
         login = normalize_login(login)
-        if not login or not 12 <= len(password) <= 128:
-            raise click.ClickException("Invalid login or password length (12–128).")
+        if not login or not valid_password_length(password):
+            raise click.ClickException(f"Invalid login or password length ({MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH}).")
         db.session.add(User(email=login, password_hash=generate_password_hash(password)))
         try:
             db.session.commit()
@@ -96,8 +96,8 @@ def init_identity(app):
                 abort(429)
             password = request.form.get("password", "")
             code = request.form.get("code", "").strip()
-            if not 12 <= len(password) <= 128 or password != request.form.get("confirm"):
-                message = "Пароль: 12–128 символов; подтверждение должно совпадать."
+            if not valid_password_length(password) or password != request.form.get("confirm"):
+                message = f"Пароль: {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} символов; подтверждение должно совпадать."
             else:
                 user = db.session.scalar(select(User).where(User.email == identifier).with_for_update()) if identifier else None
                 row = db.session.scalar(select(AccountToken).where(AccountToken.digest == hashlib.sha256(code.encode()).hexdigest(),

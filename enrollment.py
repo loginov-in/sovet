@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
-from account import allow_attempt
+from account import allow_attempt, valid_password_length, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH
 from app import db
 from audit import record
 from models import (CouncilAssignment, CouncilConfig, CouncilPosition, CouncilUnit,
@@ -178,8 +178,8 @@ def init_enrollment(app):
                 if not enabled(org.id) or utc(row.activation_deadline) <= utcnow():
                     abort(409)
                 password = request.form.get("password", "")
-                if not 12 <= len(password) <= 128 or password != request.form.get("confirm"):
-                    error, code = "Пароль должен содержать 12–128 символов. Оба поля должны совпадать.", 400
+                if not valid_password_length(password) or password != request.form.get("confirm"):
+                    error, code = f"Пароль должен содержать {MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} символов. Оба поля должны совпадать.", 400
                 else:
                     first_name, last_name = row.first_name, row.last_name
                     # Claim the approval exactly once, in the same transaction as account creation.

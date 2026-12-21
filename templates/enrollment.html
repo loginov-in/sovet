@@ -33,8 +33,9 @@
     {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="activate">
-      <div class="enrollment-field"><label for="enroll-password">Новый пароль</label><input id="enroll-password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
-      <div class="enrollment-field"><label for="enroll-confirm">Повтори пароль</label><input id="enroll-confirm" type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+      <div class="enrollment-field"><label for="enroll-password">Новый пароль</label><input id="enroll-password" type="password" name="password" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required></div>
+      <div class="enrollment-field"><label for="enroll-confirm">Повтори пароль</label><input id="enroll-confirm" type="password" name="confirm" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required></div>
+      <p class="enrollment-description">Минимум {{ min_password_length }} символов.</p>
       <button class="enrollment-primary">Создать пароль</button>
     </form>
   {% else %}<h1>Активация недоступна</h1><p class="enrollment-description">Обратись к организатору, чтобы получить новое приглашение.</p>{% endif %}

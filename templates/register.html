@@ -9,10 +9,10 @@
     <input id="login" name="login" type="text" autocomplete="username" maxlength="64" placeholder="Например, alexey" required>
     <label for="code">Код приглашения</label><input id="code" name="code" maxlength="128" required autocomplete="off">
     <label for="password">Пароль</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-    <p class="hint">Минимум 12 символов</p>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required>
+    <p class="hint">Минимум {{ min_password_length }} символов</p>
     <label for="password_confirm">Повторите пароль</label>
-    <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" maxlength="128" required>
+    <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="{{ min_password_length }}" maxlength="{{ max_password_length }}" required>
     <p class="hint"><a href="{{ url_for('privacy') }}">Информация об обработке данных</a></p><button type="submit">Создать аккаунт</button>
 </form>
 <p class="footer">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
