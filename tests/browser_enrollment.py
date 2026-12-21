@@ -37,7 +37,7 @@ else:
 
 cli("create-account", "--login", ADMIN, input=PASSWORD + "\n" + PASSWORD + "\n")
 cli("create-organization", "--name", "Тестовая школа", "--slug", "enrollment-browser", "--owner-login", ADMIN)
-cli("shell", input="from sqlalchemy import select\nfrom app import db\nfrom models import Organization\nfrom council import seed_structure\nseed_structure(db.session.scalar(select(Organization.id).where(Organization.slug=='enrollment-browser')), 'simple')\ndb.session.commit()\n")
+cli("shell", input="from sqlalchemy import select\nfrom app import db\nfrom models import Organization,CouncilUnit,CouncilPosition\nfrom council import seed_structure\noid=db.session.scalar(select(Organization.id).where(Organization.slug=='enrollment-browser'))\nseed_structure(oid, 'simple')\nunit=CouncilUnit(organization_id=oid,name='Медиа')\ndb.session.add(unit)\ndb.session.flush()\ndb.session.add(CouncilPosition(organization_id=oid,unit_id=unit.id,name='Редактор'))\ndb.session.commit()\n")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("SOVET_CHROMIUM_BINARY"))
@@ -57,14 +57,48 @@ with sync_playwright() as p:
     def apply(first_name):
         page = browser.new_page(viewport={"width": 320, "height": 844})
         page.goto(link)
+        if os.getenv("SOVET_ENROLLMENT_SCREENSHOTS") and first_name == "Первый":
+            page.set_viewport_size({"width":390, "height":844})
+            expect(page.get_by_label("Должность", exact=True)).to_be_disabled()
+            page.screenshot(path="/tmp/sovet-enroll-form.png", full_page=True)
+            page.set_viewport_size({"width":320, "height":844})
         page.get_by_label("Имя", exact=True).fill(first_name)
         page.get_by_label("Фамилия", exact=True).fill("Тестовый")
-        page.get_by_label("Министерство и должность").select_option(label="Совет · Участник")
+        role = page.get_by_label("Должность", exact=True)
+        unit = page.get_by_label("Министерство", exact=True)
+        expect(role).to_be_disabled()
+        unit.select_option(label="Медиа")
+        role.select_option(label="Редактор")
+        unit.select_option(label="Совет")
+        expect(role).to_have_value("")
+        assert role.locator("option", has_text="Редактор").count() == 0
+        role.select_option(label="Участник")
+        if first_name == "Первый":
+            page.get_by_label("Имя", exact=True).fill("   ")
+            page.get_by_role("button", name="Отправить заявку").click()
+            expect(page.get_by_role("alert")).to_be_visible()
+            expect(role.locator("option:checked")).to_have_text("Участник")
+            expect(unit.locator("option:checked")).to_have_text("Совет")
+            expect(page.get_by_label("Фамилия", exact=True)).to_have_value("Тестовый")
+            page.get_by_label("Имя", exact=True).fill(first_name)
+        for width in (320, 390, 1440):
+            page.set_viewport_size({"width":width, "height":844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width":390, "height":844})
         page.get_by_role("button", name="Отправить заявку").click()
         expect(page.get_by_role("heading", name="Заявка на рассмотрении")).to_be_visible()
+        expect(page.get_by_text("Открой её позже в том же браузере.")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if os.getenv("SOVET_ENROLLMENT_SCREENSHOTS") and first_name == "Первый":
+            page.screenshot(path="/tmp/sovet-enroll-status.png", full_page=True)
         return page
 
+    fallback = browser.new_context(java_script_enabled=False)
+    fallback_page = fallback.new_page()
+    fallback_page.goto(link)
+    expect(fallback_page.get_by_label("Министерство и должность")).to_be_visible()
+    fallback_page.get_by_label("Министерство и должность").select_option(label="Совет · Участник")
+    fallback.close()
     a, b = apply("Первый"), apply("Второй")
     admin.goto(workspace + "/members?tab=enrollment")
     admin.get_by_label("Выбрать все показанные").check()

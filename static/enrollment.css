@@ -1,0 +1,134 @@
+.enrollment-body {
+    --enroll-paper: #fff;
+    --enroll-text: #18171c;
+    --enroll-muted: #545361;
+    --enroll-line: #b6b5c3;
+    --enroll-tint: #f0ebff;
+    --enroll-ink: #4124a6;
+    --enroll-accent: #5738dc;
+    --enroll-disabled: #f0eff3;
+    background: var(--enroll-paper);
+    color: var(--enroll-text);
+}
+.enrollment-body .identity-header,
+.enrollment-body .identity-footer {
+    width: min(100%, 496px);
+    padding-inline: 22px;
+    margin-inline: auto;
+}
+.enrollment-body .identity-header { min-height: 0; padding-block: 20px 10px; }
+.enrollment-body .identity-language,
+.enrollment-body .winter-footer-note { display: none; }
+.identity-winter .enrollment-body .seasonal-cap { display: none !important; }
+.enrollment-body .enrollment-page {
+    max-width: 496px;
+    align-self: start;
+    width: 100%;
+    padding: 18px 22px 32px;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    text-align: left;
+}
+.enrollment-page .enrollment-school {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    margin: 0 0 14px;
+    padding: 5px 12px;
+    border-radius: 24px;
+    background: var(--enroll-tint);
+    color: var(--enroll-ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+.enrollment-page h1 {
+    margin: 0;
+    color: var(--enroll-text);
+    font-size: clamp(26px, 7vw, 36px);
+    letter-spacing: -.035em;
+    line-height: 1.08;
+    text-align: left;
+    text-wrap: balance;
+}
+.enrollment-page .enrollment-description {
+    margin: 12px 0 22px;
+    color: var(--enroll-muted);
+    font-size: 15px;
+    line-height: 1.45;
+}
+.enrollment-page form { display: grid; gap: 12px; margin: 0; }
+.enrollment-page .enrollment-field { display: grid; gap: 5px; min-width: 0; }
+.enrollment-page .enrollment-field[hidden] { display: none; }
+.enrollment-page label { margin: 0; color: var(--enroll-text); font-size: 14px; font-weight: 650; }
+.enrollment-page .enrollment-field :is(input, select) {
+    display: block;
+    margin: 0;
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--enroll-line);
+    border-radius: 10px;
+    background: var(--enroll-paper);
+    color: var(--enroll-text);
+    font-size: 16px;
+}
+.enrollment-page select:disabled { background: var(--enroll-disabled); color: var(--enroll-muted); opacity: 1; }
+.enrollment-page .enrollment-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin: 6px 0 0;
+    padding: 9px 14px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--enroll-accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none;
+}
+.enrollment-page .enrollment-primary:hover { background: #4828c0; }
+.enrollment-page :is(input,select,a,button):focus-visible {
+    outline: 2px solid var(--enroll-accent);
+    outline-offset: 3px;
+}
+.enrollment-page .enrollment-privacy { margin: 0; font-size: 13px; color: var(--enroll-muted); }
+.enrollment-page .enrollment-clock { display: block; color: var(--enroll-accent); margin: 4px 0 12px; }
+.enrollment-page .enrollment-callout {
+    margin: 0 0 18px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--enroll-tint);
+    color: var(--enroll-ink);
+}
+.enrollment-page .enrollment-callout p { margin: 4px 0 0; }
+.enrollment-page .enrollment-login { overflow-wrap: anywhere; }
+.enrollment-body .identity-footer { min-height: 0; flex-wrap: wrap; }
+
+:root[data-theme=dark] .enrollment-body {
+    --enroll-paper: #151518;
+    --enroll-text: #f5f5f7;
+    --enroll-muted: #b7b6c3;
+    --enroll-line: #686675;
+    --enroll-tint: #30264b;
+    --enroll-ink: #e0d7ff;
+    --enroll-disabled: #25242b;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-theme=system] .enrollment-body {
+    --enroll-paper: #151518;
+    --enroll-text: #f5f5f7;
+    --enroll-muted: #b7b6c3;
+    --enroll-line: #686675;
+    --enroll-tint: #30264b;
+    --enroll-ink: #e0d7ff;
+    --enroll-disabled: #25242b;
+    }
+}

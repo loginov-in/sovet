@@ -1,44 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Вступление в ШУС · SOVET{% endblock %}
+{% block body_class %}enrollment-body{% endblock %}
+{% block auth_class %}enrollment-page{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='enrollment.css') }}">
+<script defer src="{{ url_for('static', filename='enrollment.js') }}"></script>
+{% endblock %}
 {% block content %}
-<h1>Вступление в ШУС</h1>
-<p>{{ organization.name }}</p>
-{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<p class="enrollment-school">{{ organization.name }}</p>
 {% if entry and entry.status == 'activated' %}
-  <h2>Аккаунт готов</h2><p>Твой логин: <strong>{{ entry.login }}</strong>. Министерство уже назначено. После входа можешь добавить аватарку.</p>
-  <a href="{{ url_for('login') }}">Войти в SOVET</a>
+  <h1>Аккаунт готов</h1>
+  <p class="enrollment-description">Твой логин: <strong class="enrollment-login">{{ entry.login }}</strong>. Министерство уже назначено. После входа можешь добавить аватарку.</p>
+  <a class="enrollment-primary" href="{{ url_for('login') }}">Войти в SOVET</a>
 {% elif entry and entry.status == 'pending' %}
-  <h2>Заявка на рассмотрении</h2><p>Сохрани ссылку и вернись сюда в этом же браузере, когда администратор проверит заявку.</p>
-  <a href="{{ request.path }}">Проверить статус</a>
+  <svg class="enrollment-clock" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+    <circle cx="16" cy="16" r="13"></circle><path d="M16 8v8h6"></path>
+  </svg>
+  <h1>Заявка на рассмотрении</h1>
+  <p class="enrollment-description">Когда её одобрят, здесь появится твой логин.</p>
+  <div class="enrollment-callout"><strong>Сохрани ссылку</strong><p>Открой её позже в том же браузере.</p></div>
+  <a class="enrollment-primary" href="{{ request.path }}">Проверить статус</a>
 {% elif entry and entry.status == 'rejected' %}
-  <h2>Заявку не одобрили</h2><p>Если считаешь, что это ошибка, обратись к организатору.</p>
+  <h1>Заявку не одобрили</h1>
+  <p class="enrollment-description">Если считаешь, что это ошибка, обратись к организатору.</p>
 {% elif current_user.is_authenticated %}
-  <p>Ты уже вошёл в SOVET. Попроси администратора добавить твой существующий аккаунт, чтобы не создавать второй.</p>
+  <h1>Ты уже в SOVET</h1>
+  <p class="enrollment-description">Попроси администратора добавить твой существующий аккаунт, чтобы не создавать второй.</p>
 {% elif entry and entry.status == 'approved' %}
   {% if can_activate %}
-    <h2>Заявка одобрена</h2><p>Твой логин: <strong>{{ entry.login }}</strong>. Создай пароль, чтобы активировать аккаунт.</p>
+    <h1>Заявка одобрена</h1>
+    <p class="enrollment-description">Твой логин: <strong class="enrollment-login">{{ entry.login }}</strong>. Создай пароль, чтобы активировать аккаунт.</p>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="activate">
-      <label for="enroll-password">Новый пароль</label><input id="enroll-password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-      <label for="enroll-confirm">Повтори пароль</label><input id="enroll-confirm" type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required>
-      <button>Создать пароль</button>
+      <div class="enrollment-field"><label for="enroll-password">Новый пароль</label><input id="enroll-password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+      <div class="enrollment-field"><label for="enroll-confirm">Повтори пароль</label><input id="enroll-confirm" type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+      <button class="enrollment-primary">Создать пароль</button>
     </form>
-  {% else %}<h2>Активация недоступна</h2><p>Обратись к организатору, чтобы получить новое приглашение.</p>{% endif %}
+  {% else %}<h1>Активация недоступна</h1><p class="enrollment-description">Обратись к организатору, чтобы получить новое приглашение.</p>{% endif %}
 {% elif accepting and positions %}
-  <p>Заполни заявку. Аккаунт появится только после одобрения администратором и установки пароля.</p>
+  <h1>Вступить в ученический совет</h1>
+  <p class="enrollment-description">После одобрения здесь появится твой логин.</p>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="submit">
-    <label for="enroll-first">Имя</label><input id="enroll-first" name="first_name" autocomplete="given-name" maxlength="80" required value="{{ request.form.get('first_name','') }}">
-    <label for="enroll-last">Фамилия</label><input id="enroll-last" name="last_name" autocomplete="family-name" maxlength="80" required value="{{ request.form.get('last_name','') }}">
-    <label for="enroll-position">Министерство и должность</label>
-    <select id="enroll-position" name="position_id" required><option value="">Выбери из списка</option>
-    {% for unit, roles in positions.items() %}<optgroup label="{{ unit }}">
-      {% for position in roles %}<option value="{{ position.id }}" {% if request.form.get('position_id','') == position.id|string %}selected{% endif %}>{{ unit }} · {{ position.name }}</option>{% endfor %}
-    </optgroup>{% endfor %}</select>
-    <p>Имя, фамилию и выбранную должность увидят администраторы школы.</p>
-    <button>Отправить заявку</button>
+    <div class="enrollment-field"><label for="enroll-first">Имя</label><input id="enroll-first" name="first_name" autocomplete="given-name" maxlength="80" required value="{{ request.form.get('first_name','') }}"></div>
+    <div class="enrollment-field"><label for="enroll-last">Фамилия</label><input id="enroll-last" name="last_name" autocomplete="family-name" maxlength="80" required value="{{ request.form.get('last_name','') }}"></div>
+    <div class="enrollment-field" id="enroll-unit-field" hidden>
+      <label for="enroll-unit">Министерство</label><select id="enroll-unit" disabled></select>
+    </div>
+    <div class="enrollment-field">
+      <label for="enroll-position" id="enroll-position-label">Министерство и должность</label>
+      <select id="enroll-position" name="position_id" required><option value="">Выбери из списка</option>
+      {% for unit, roles in positions.items() %}<optgroup label="{{ unit }}">
+        {% for position in roles %}<option value="{{ position.id }}" data-title="{{ position.name }}" {% if request.form.get('position_id','') == position.id|string %}selected{% endif %}>{{ unit }} · {{ position.name }}</option>{% endfor %}
+      </optgroup>{% endfor %}</select>
+    </div>
+    <button class="enrollment-primary">Отправить заявку</button>
+    <p class="enrollment-privacy">Данные увидит только администрация школы.</p>
   </form>
 {% else %}
-  <h2>Запись закрыта</h2><p>Попроси организатора прислать новое приглашение.</p>
+  <h1>Запись закрыта</h1><p class="enrollment-description">Попроси организатора прислать новое приглашение.</p>
 {% endif %}
 {% endblock %}
