@@ -4,12 +4,17 @@
 {% set roles = {'owner':'Владелец','admin':'Администратор','member':'Участник'} %}
 {% set labels = {'active':'Действует','used':'Использовано','expired':'Просрочено','revoked':'Отозвано'} %}
 <div class="team-page">
-<header class="page-heading heading-row team-heading"><div><h1>Участники</h1><p>{{ organization.name }} · {{ members|length }} участников</p></div><button type="button" class="team-invite-button" data-dialog-open="create-invite">{{ icon('add') }} Пригласить</button></header>
+<header class="page-heading heading-row team-heading"><div><h1>Участники</h1><p>{{ organization.name }} · {{ members|length }} участников</p></div><button type="button" class="team-invite-button" data-dialog-open="create-invite">{{ icon('add') }} Новое приглашение</button></header>
 <nav class="team-tabs" aria-label="Управление командой">
 <a href="{{ url_for('members',organization_id=organization.id) }}" {% if team_tab == 'members' %}aria-current="page"{% endif %}>Участники <span>{{ members|length }}</span></a>
 <a href="{{ url_for('members',organization_id=organization.id,tab='invites') }}" {% if team_tab == 'invites' %}aria-current="page"{% endif %}>Приглашения <span>{{ invites|length }}</span></a>
 <a href="{{ url_for('members',organization_id=organization.id,tab='recovery') }}" {% if team_tab == 'recovery' %}aria-current="page"{% endif %}>Восстановление</a>
+{% if enrollment_enabled %}<a href="{{ url_for('members',organization_id=organization.id,tab='enrollment') }}" {% if team_tab == 'enrollment' %}aria-current="page"{% endif %}>Заявки по ссылке</a>{% endif %}
 </nav>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="notice {{ category }}" role="status">{{ message }}</p>{% endfor %}
+{% if link_url %}
+<section class="team-code"><h2>Ссылка создана</h2><p>Скопируйте её сейчас. По ссылке можно подать заявку, но войти без одобрения нельзя.</p><div class="team-code-row"><code class="invite-code">{{ link_url }}</code><button type="button" class="secondary" data-copy-invite>Копировать</button></div><p role="status" data-copy-status></p></section>
+{% endif %}
 {% if code %}
 <section class="team-code" aria-labelledby="invite-created"><h2 id="invite-created">Приглашение создано</h2><p>Передайте код лично получателю. После ухода со страницы код больше не показывается.</p><div class="team-code-row"><code class="invite-code">{{ code }}</code><button type="button" class="secondary" data-copy-invite>Копировать</button></div><p role="status" data-copy-status></p></section>
 {% endif %}
@@ -29,6 +34,19 @@
 {% else %}<span></span>{% endif %}
 </article>{% endfor %}
 </div><p class="team-empty" id="team-no-results" hidden>Участники не найдены. Измените поиск или фильтр.</p>
+{% elif team_tab == 'enrollment' %}
+{% if enrollment_items %}
+<form id="enrollment-review" method="post" action="{{ url_for('review_enrollments',organization_id=organization.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<h2>Заявки на вступление</h2>
+<p class="muted">Сверьте имена, министерства и должности. Одобрение не выдаёт права администратора.</p>
+<label class="enrollment-choice"><input type="checkbox" data-enrollment-all> Выбрать все показанные</label>
+{% for entry, position, unit in enrollment_items %}
+<label class="team-invitation enrollment-choice"><input type="checkbox" name="request_ids" value="{{ entry.id }}"><span><strong>{{ entry.first_name }} {{ entry.last_name }}</strong><br>{{ unit.name }} · {{ position.name }}</span></label>
+{% endfor %}
+<div class="dialog-actions"><button type="submit" name="action" value="reject" class="secondary">Отклонить выбранные</button><button type="submit" name="action" value="approve">Одобрить выбранные</button></div>
+</form>
+{% else %}<p class="team-empty">Новых заявок пока нет.</p>{% endif %}
 {% elif team_tab == 'recovery' %}
 <section aria-labelledby="team-recovery-heading">
 <h2 id="team-recovery-heading">Запросы на восстановление доступа</h2>
@@ -41,12 +59,30 @@
 {% else %}<div class="team-empty"><p>Активных запросов пока нет.</p></div>{% endfor %}
 </section>
 {% else %}
+{% for link, active in enrollment_links %}
+<article class="team-invitation"><div><strong>Ссылка №{{ link.id }}</strong><p>{{ link.use_count }}/{{ link.max_uses }} заявок · до {{ link.expires_at.strftime('%d.%m.%Y %H:%M') }} UTC</p></div><span class="team-status {{ 'active' if active else 'expired' }}">{{ 'Действует' if active else 'Закрыта' }}</span>
+{% if active %}<form method="post" action="{{ url_for('revoke_enrollment_link',organization_id=organization.id,link_id=link.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Закрыть ссылку</button></form>{% else %}<span></span>{% endif %}</article>
+{% endfor %}
 <div class="team-list-header team-invite-header"><span>Приглашение</span><span>Статус</span><span></span></div>
 {% for invite in invites %}{% set state=invite_statuses[invite.id] %}
 <article class="team-invitation"><div><strong>Приглашение №{{ invite.id }}</strong><p>{{ roles[invite.role] }} · {{ invite.use_count }}/{{ invite.max_uses }} использований</p><p>До {{ invite.expires_at.strftime('%d.%m.%Y %H:%M') }} UTC</p></div><span class="team-status {{ state }}">{{ labels[state] }}</span>
 {% if state == 'active' and (role == 'owner' or invite.role == 'member') %}<button type="button" class="settings-icon-button team-action" aria-label="Управление приглашением №{{ invite.id }}" data-dialog-open="invite-{{ invite.id }}">{{ icon('more') }}</button><dialog class="settings-dialog" id="invite-{{ invite.id }}"><h2>Отозвать приглашение №{{ invite.id }}?</h2><p>Код перестанет действовать. Уже вступившие участники сохранят доступ.</p><form method="post" action="{{ url_for('revoke_invitation',organization_id=organization.id,invite_id=invite.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button class="danger">Отозвать</button></div></form></dialog>{% else %}<span></span>{% endif %}</article>
 {% else %}<div class="team-empty">{{ icon('members') }}<p>Приглашений пока нет.</p></div>{% endfor %}
 {% endif %}
-<dialog class="settings-dialog" id="create-invite" aria-labelledby="create-invite-title"><h2 id="create-invite-title">Пригласить участника</h2><p class="muted">Создайте код доступа в вашу организацию.</p><form method="post" action="{{ url_for('create_invitation',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="invite-role">Роль</label><select id="invite-role" name="role"><option value="member">Участник</option>{% if role == 'owner' %}<option value="admin">Администратор</option>{% endif %}</select><label for="invite-hours">Срок действия, часов</label><input id="invite-hours" name="hours" type="number" min="1" max="168" value="24" required><label for="invite-uses">Количество использований</label><input id="invite-uses" name="uses" type="number" min="1" max="100" value="1" required><p class="muted">Для регистрации нового аккаунта используйте индивидуальный код с одним использованием. Многоразовые коды подходят для присоединения существующих аккаунтов.</p><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Создать код</button></div></form></dialog>
+<dialog class="settings-dialog invite-sheet" id="create-invite" aria-labelledby="create-invite-title"><h2 id="create-invite-title">Новое приглашение</h2>
+{% if enrollment_enabled %}<fieldset class="invite-segment"><legend class="team-search-label">Способ приглашения</legend>
+<label><input type="radio" name="invite-mode" value="code" checked><span>По коду</span></label>
+<label><input type="radio" name="invite-mode" value="link"><span>По ссылке</span></label>
+</fieldset>{% endif %}
+<form id="invite-code-form" method="post" action="{{ url_for('create_invitation',organization_id=organization.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="invite-role">Роль</label><select id="invite-role" name="role"><option value="member">Участник</option>{% if role == 'owner' %}<option value="admin">Администратор</option>{% endif %}</select><label for="invite-hours">Срок действия, часов</label><input id="invite-hours" name="hours" type="number" min="1" max="168" value="24" required><label for="invite-uses">Количество использований</label><input id="invite-uses" name="uses" type="number" min="1" max="100" value="1" required><p class="muted">Для регистрации нового аккаунта используйте индивидуальный код с одним использованием. Многоразовые коды подходят для присоединения существующих аккаунтов.</p><div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Создать код</button></div></form>
+{% if enrollment_enabled %}
+<form id="invite-link-form" method="post" action="{{ url_for('create_enrollment_link',organization_id=organization.id) }}" hidden>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<p class="muted">Отправьте одну ссылку в чат. Все заявки нужно одобрить в SOVET.</p>
+<label for="link-hours">Срок действия, часов</label><input id="link-hours" type="number" name="hours" value="24" min="1" max="168" required>
+<label for="link-uses">Максимум заявок</label><input id="link-uses" type="number" name="uses" value="30" min="1" max="100" required>
+<div class="dialog-actions"><button type="button" class="secondary" data-dialog-close>Отмена</button><button>Создать ссылку</button></div>
+</form>
+{% endif %}</dialog>
 </div><script defer src="{{ url_for('static',filename='members.js') }}"></script>
 {% endblock %}

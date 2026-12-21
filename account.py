@@ -125,6 +125,8 @@ def init_account(app):
             code = request.form.get("code", "").strip()
             if not login:
                 error = "Логин: 3–64 символа, латиница, цифры, точка, дефис или подчёркивание."
+            elif re.fullmatch(r"shus-[0-9a-f]{20}", login):
+                error = "Этот формат логина зарезервирован для приглашений по ссылке."
             elif not 12 <= len(password) <= 128:
                 error = "Пароль должен содержать от 12 до 128 символов."
             elif password != request.form.get("password_confirm", ""):
