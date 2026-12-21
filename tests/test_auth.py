@@ -38,7 +38,7 @@ def post(client, path, **data):
     return client.post(path, data={"csrf_token": token, **data})
 
 
-def register(client, email="test-user"):
+def register(client, email="test-user", password=PASSWORD):
     raw = secrets.token_urlsafe(24)
     with client.application.app_context():
         org = db.session.scalar(select(Organization))
@@ -49,7 +49,7 @@ def register(client, email="test-user"):
         db.session.add(Invitation(organization_id=org.id, code_hash=hashlib.sha256(raw.encode()).hexdigest(),
             role="member", expires_at=utcnow()+timedelta(hours=1), max_uses=1))
         db.session.commit()
-    return post(client, "/register", login=email, code=raw, password=PASSWORD, password_confirm=PASSWORD)
+    return post(client, "/register", login=email, code=raw, password=password, password_confirm=password)
 
 
 def test_registration_login_logout(client):
@@ -72,10 +72,19 @@ def test_csrf(client):
 
 
 def test_invalid_registration(client):
-    response = post(client, "/register", login="test-user", password="short", password_confirm="short")
-    assert "12" in response.text
+    for password in ("aB3dE5f", "x" * 129):
+        response = register(client, password=password)
+        assert "от 8 до 128 символов" in response.text
     with client.application.app_context():
         assert db.session.scalar(select(User)) is None
+
+
+def test_registration_with_eight_character_password(client):
+    assert 'minlength="8"' in client.get("/register").text
+    password = "aB3dE5f!"
+    assert register(client, password=password).status_code == 302
+    assert post(client, "/logout").status_code == 302
+    assert post(client, "/login", login="test-user", password=password).status_code == 302
 
 
 def test_duplicate_email(client):
@@ -126,9 +135,12 @@ def test_initial_setup_one_time(client):
     assert post(client, "/setup", **fields).status_code == 403
     fields["setup_token"] = "a" * 64
     assert client.post("/setup", data=fields).status_code == 400
+    fields.update(password="A7jF2z!", confirm="A7jF2z!")
+    assert post(client, "/setup", **fields).status_code == 400
+    fields.update(password="A7jF2z!x", confirm="A7jF2z!x")
     assert post(client, "/setup", **fields).status_code == 303
     assert client.get("/setup").status_code == 404
-    assert post(client, "/login", login="first-owner", password=PASSWORD).status_code == 302
+    assert post(client, "/login", login="first-owner", password=fields["password"]).status_code == 302
     assert "Test school" in client.get("/workspace").text
 
 def test_setup_disabled(client):

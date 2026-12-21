@@ -65,7 +65,9 @@ def test_full_flow_moderation_scope_activation_and_password(setup):
         username = db.session.get(EnrollmentRequest, first).login
         assert db.session.scalar(select(func.count(User.id))) == 5
 
-    password = "test-student-password-105"
+    assert 'minlength="8"' in a.get(path).text
+    assert post(a, path, path, action="activate", password="qW7nX4!", confirm="qW7nX4!").status_code == 400
+    password = "qW7nX4!g"
     assert post(a, path, path, action="activate", password=password, confirm="different").status_code == 400
     assert post(a, path, path, action="activate", password=password, confirm=password).status_code == 303
     assert "Аккаунт готов" in a.get(path).text

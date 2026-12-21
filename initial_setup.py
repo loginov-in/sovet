@@ -5,7 +5,7 @@ from flask import abort, current_app, redirect, render_template, request, url_fo
 from sqlalchemy import select, text
 from werkzeug.security import generate_password_hash
 from app import db
-from account import allow_attempt, normalize_login
+from account import allow_attempt, normalize_login, valid_password_length
 from models import User, Organization, Membership
 from council import TEMPLATES, seed_structure
 
@@ -31,7 +31,7 @@ def init_setup(app):
         name = request.form.get("name", "").strip()
         slug = request.form.get("slug", "").strip()
         template = request.form.get("template", "classic")
-        if not (login and 12 <= len(password) <= 128 and password == request.form.get("confirm")
+        if not (login and valid_password_length(password) and password == request.form.get("confirm")
                 and 1 <= len(name) <= 200 and not any(ord(c) < 32 for c in name)
                 and len(slug) <= 100 and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug)
                 and template in TEMPLATES):
