@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Вступление в ШУС · SOVET{% endblock %}
+{% block content %}
+<h1>Вступление в ШУС</h1>
+<p>{{ organization.name }}</p>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if entry and entry.status == 'activated' %}
+  <h2>Аккаунт готов</h2><p>Твой логин: <strong>{{ entry.login }}</strong>. Министерство уже назначено. После входа можешь добавить аватарку.</p>
+  <a href="{{ url_for('login') }}">Войти в SOVET</a>
+{% elif entry and entry.status == 'pending' %}
+  <h2>Заявка на рассмотрении</h2><p>Сохрани ссылку и вернись сюда в этом же браузере, когда администратор проверит заявку.</p>
+  <a href="{{ request.path }}">Проверить статус</a>
+{% elif entry and entry.status == 'rejected' %}
+  <h2>Заявку не одобрили</h2><p>Если считаешь, что это ошибка, обратись к организатору.</p>
+{% elif current_user.is_authenticated %}
+  <p>Ты уже вошёл в SOVET. Попроси администратора добавить твой существующий аккаунт, чтобы не создавать второй.</p>
+{% elif entry and entry.status == 'approved' %}
+  {% if can_activate %}
+    <h2>Заявка одобрена</h2><p>Твой логин: <strong>{{ entry.login }}</strong>. Создай пароль, чтобы активировать аккаунт.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="activate">
+      <label for="enroll-password">Новый пароль</label><input id="enroll-password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <label for="enroll-confirm">Повтори пароль</label><input id="enroll-confirm" type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <button>Создать пароль</button>
+    </form>
+  {% else %}<h2>Активация недоступна</h2><p>Обратись к организатору, чтобы получить новое приглашение.</p>{% endif %}
+{% elif accepting and positions %}
+  <p>Заполни заявку. Аккаунт появится только после одобрения администратором и установки пароля.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="submit">
+    <label for="enroll-first">Имя</label><input id="enroll-first" name="first_name" autocomplete="given-name" maxlength="80" required value="{{ request.form.get('first_name','') }}">
+    <label for="enroll-last">Фамилия</label><input id="enroll-last" name="last_name" autocomplete="family-name" maxlength="80" required value="{{ request.form.get('last_name','') }}">
+    <label for="enroll-position">Министерство и должность</label>
+    <select id="enroll-position" name="position_id" required><option value="">Выбери из списка</option>
+    {% for unit, roles in positions.items() %}<optgroup label="{{ unit }}">
+      {% for position in roles %}<option value="{{ position.id }}" {% if request.form.get('position_id','') == position.id|string %}selected{% endif %}>{{ unit }} · {{ position.name }}</option>{% endfor %}
+    </optgroup>{% endfor %}</select>
+    <p>Имя, фамилию и выбранную должность увидят администраторы школы.</p>
+    <button>Отправить заявку</button>
+  </form>
+{% else %}
+  <h2>Запись закрыта</h2><p>Попроси организатора прислать новое приглашение.</p>
+{% endif %}
+{% endblock %}

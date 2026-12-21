@@ -2,7 +2,7 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from flask import abort, g, make_response, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, make_response, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -31,7 +31,7 @@ def lock_manager(organization_id):
     return actor.role
 
 
-def manage_page(organization_id, code=None):
+def manage_page(organization_id, code=None, link_url=None):
     if g.membership.role not in ("owner", "admin"):
         abort(403)
     members = db.session.execute(select(User, Membership).join(
@@ -39,8 +39,9 @@ def manage_page(organization_id, code=None):
         Membership.organization_id == organization_id).order_by(User.email)).all()
     invites = db.session.scalars(select(Invitation).where(
         Invitation.organization_id == organization_id).order_by(Invitation.id.desc())).all()
-    tab = "invites" if code else request.args.get("tab", "members")
-    if tab not in ("members", "invites", "recovery"):
+    enrollment_enabled = current_app.config["ENROLLMENT_LINKS_ENABLED"]
+    tab = "invites" if code or link_url else request.args.get("tab", "members")
+    if tab not in ("members", "invites", "recovery") and (tab != "enrollment" or not enrollment_enabled):
         abort(404)
     now = utcnow()
     recovery_requests = []
@@ -68,9 +69,28 @@ def manage_page(organization_id, code=None):
         statuses[invite.id] = ("revoked" if invite.revoked_at else
                                "used" if invite.use_count >= invite.max_uses else
                                "expired" if expires <= now else "active")
+    enrollment_items, enrollment_links = [], []
+    if enrollment_enabled and tab in ("invites", "enrollment"):
+        from enrollment import link_open
+        from models import CouncilPosition, CouncilUnit, EnrollmentLink, EnrollmentRequest
+        if tab == "invites":
+            links = db.session.scalars(select(EnrollmentLink).where(
+                EnrollmentLink.organization_id == organization_id).order_by(EnrollmentLink.id.desc())).all()
+            enrollment_links = [(link, link_open(link, now)) for link in links]
+        else:
+            enrollment_items = db.session.execute(
+                select(EnrollmentRequest, CouncilPosition, CouncilUnit)
+                .join(CouncilPosition, (CouncilPosition.id == EnrollmentRequest.position_id)
+                      & (CouncilPosition.organization_id == EnrollmentRequest.organization_id))
+                .join(CouncilUnit, (CouncilUnit.id == CouncilPosition.unit_id)
+                      & (CouncilUnit.organization_id == CouncilPosition.organization_id))
+                .where(EnrollmentRequest.organization_id == organization_id, EnrollmentRequest.status == "pending")
+                .order_by(EnrollmentRequest.created_at, EnrollmentRequest.id).limit(100)).all()
     response = make_response(render_template("members.html", organization=g.organization,
                              role=g.membership.role, members=members, invites=invites, code=code,
-                             team_tab=tab, invite_statuses=statuses, recovery_requests=recovery_requests))
+                             team_tab=tab, invite_statuses=statuses, recovery_requests=recovery_requests,
+                             enrollment_enabled=enrollment_enabled, enrollment_links=enrollment_links,
+                             enrollment_items=enrollment_items, link_url=link_url))
     if tab == "recovery":
         response.headers["Cache-Control"] = "no-store"
     return response

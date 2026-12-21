@@ -39,6 +39,7 @@ def create_app(config=None):
         MOBILE_ANDROID_PACKAGE=os.getenv("MOBILE_ANDROID_PACKAGE", ""),
         MOBILE_ANDROID_CERT_SHA256=os.getenv("MOBILE_ANDROID_CERT_SHA256", ""),
         SCHOOL_MEDIA_HOSTS=os.getenv("SCHOOL_MEDIA_HOSTS", ""),
+        ENROLLMENT_LINKS_ENABLED=os.getenv("ENROLLMENT_LINKS_ENABLED") == "true",
         SCHOOL_JOIN_ENABLED=os.getenv("SCHOOL_JOIN_ENABLED") == "true",
     )
     if config:
@@ -78,6 +79,8 @@ def create_app(config=None):
     init_organizations(app)
     from permissions import init_permissions
     init_permissions(app)
+    from enrollment import init_enrollment
+    init_enrollment(app)
     from events import init_events
     init_events(app)
     from initiatives import init_initiatives

@@ -54,3 +54,15 @@
 .settings-page .settings-grid .panel-section{padding:18px 0;border:0;border-top:1px solid var(--line);border-radius:0}
 @media(min-width:761px){.settings-mobile-menu:not([open])>nav{display:block}}
 @media(max-width:760px){.settings-layout{display:block}.settings-sidebar{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:8px 16px}.settings-mobile-menu>summary{display:block;cursor:pointer;padding:12px 8px;color:var(--muted)}.settings-main{padding:24px 16px 48px}.settings-page .page-heading{margin-bottom:28px}.settings-value-action{max-width:100%;justify-content:flex-start}.settings-value-action .preference-value{text-align:left}.settings-page .preference-row{align-items:flex-start}}
+
+.settings-dialog.invite-sheet[open]{margin:auto auto 0;width:min(100%,520px);max-width:100%;max-height:calc(100dvh - 16px);overflow:auto;border-radius:22px 22px 0 0;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.invite-sheet form[hidden]{display:none}
+.invite-segment{display:flex;padding:4px;gap:4px;border:1px solid var(--line);border-radius:14px;margin:12px 0}
+.invite-segment label{position:relative;flex:1;margin:0;cursor:pointer}
+.invite-segment label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;pointer-events:none}
+.invite-segment label span{display:block;text-align:center;padding:11px 6px;border-radius:10px}
+.invite-segment input:checked+span{background:var(--selected);color:var(--accent-text)}
+.invite-segment input:focus-visible+span{outline:2px solid currentColor;outline-offset:2px}
+.enrollment-choice{display:flex;align-items:center;gap:12px;padding:12px}
+.enrollment-choice input{width:20px;height:20px;flex-shrink:0}
+.team-code .invite-code{overflow-wrap:anywhere;min-width:0}

@@ -34,6 +34,7 @@ services:
       MOBILE_ANDROID_CERT_SHA256: "${MOBILE_ANDROID_CERT_SHA256:-}"
       SCHOOL_MEDIA_HOSTS: "${SCHOOL_MEDIA_HOSTS:-}"
       SCHOOL_JOIN_ENABLED: "${SCHOOL_JOIN_ENABLED:-false}"
+      ENROLLMENT_LINKS_ENABLED: "${ENROLLMENT_LINKS_ENABLED:-false}"
       ALLOW_WORKSPACE_CREATION: 'false'
     command: ["sh", "-ec", "python -m deploy.migrate && exec gunicorn --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 4 --timeout 60 --graceful-timeout 30 --keep-alive 5 'app:create_app()'"]
     expose: ["8000"]

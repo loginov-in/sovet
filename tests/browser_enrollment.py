@@ -1,0 +1,91 @@
+"""Synthetic mobile enrollment from invitation sheet to first sign-in."""
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+
+BASE = "http://127.0.0.1:8000"
+ADMIN = "enrollment-browser-owner"
+PASSWORD = "browser-only-password-456"
+
+
+def cli(*args, input=None):
+    command = (sys.executable, "-m", "flask", "--app", "app:create_app", *args)
+    return subprocess.run(command, input=input, text=True, capture_output=True, check=True).stdout
+
+
+def sign_in(page, name):
+    page.goto(BASE + "/login")
+    page.locator("#login").fill(name)
+    page.locator("#password").fill(PASSWORD)
+    page.locator("button[type=submit]").click()
+    page.wait_for_url("**/workspace")
+
+
+for _ in range(25):
+    try:
+        urllib.request.urlopen(BASE + "/health", timeout=1).close()
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError("App unavailable")
+
+cli("create-account", "--login", ADMIN, input=PASSWORD + "\n" + PASSWORD + "\n")
+cli("create-organization", "--name", "Тестовая школа", "--slug", "enrollment-browser", "--owner-login", ADMIN)
+cli("shell", input="from sqlalchemy import select\nfrom app import db\nfrom models import Organization\nfrom council import seed_structure\nseed_structure(db.session.scalar(select(Organization.id).where(Organization.slug=='enrollment-browser')), 'simple')\ndb.session.commit()\n")
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("SOVET_CHROMIUM_BINARY"))
+    admin = browser.new_page(viewport={"width": 390, "height": 844})
+    sign_in(admin, ADMIN)
+    admin.locator("button.space").first.click()
+    admin.wait_for_url("**/workspace/*")
+    workspace = admin.url
+    admin.goto(workspace + "/members")
+    admin.get_by_role("button", name="Новое приглашение").click()
+    admin.get_by_text("По ссылке", exact=True).click()
+    expect(admin.get_by_role("button", name="Создать код")).not_to_be_visible()
+    admin.get_by_role("button", name="Создать ссылку").click()
+    link = admin.locator(".invite-code").inner_text()
+    assert link.startswith(BASE + "/enroll/")
+
+    def apply(first_name):
+        page = browser.new_page(viewport={"width": 320, "height": 844})
+        page.goto(link)
+        page.get_by_label("Имя", exact=True).fill(first_name)
+        page.get_by_label("Фамилия", exact=True).fill("Тестовый")
+        page.get_by_label("Министерство и должность").select_option(label="Совет · Участник")
+        page.get_by_role("button", name="Отправить заявку").click()
+        expect(page.get_by_role("heading", name="Заявка на рассмотрении")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        return page
+
+    a, b = apply("Первый"), apply("Второй")
+    admin.goto(workspace + "/members?tab=enrollment")
+    admin.get_by_label("Выбрать все показанные").check()
+    admin.get_by_role("button", name="Одобрить выбранные").click()
+    expect(admin.get_by_text("Обработано заявок: 2.")).to_be_visible()
+    a.get_by_role("link", name="Проверить статус").click()
+    b.reload()
+    expect(b.get_by_role("heading", name="Заявка одобрена")).to_be_visible()
+    username = a.locator("p > strong").inner_text()
+    another = browser.new_page()
+    another.goto(link)
+    expect(another.get_by_text(username)).to_have_count(0)
+    a.get_by_label("Новый пароль", exact=True).fill(PASSWORD)
+    a.get_by_label("Повтори пароль", exact=True).fill(PASSWORD)
+    a.get_by_role("button", name="Создать пароль").click()
+    expect(a.get_by_role("heading", name="Аккаунт готов")).to_be_visible()
+    sign_in(a, username)
+    a.locator("button.space").first.click()
+    a.wait_for_url("**/workspace/*")
+    admin.goto(workspace + "/council")
+    expect(admin.get_by_text("Первый Тестовый", exact=True).first).to_be_visible()
+    browser.close()
+
+print("Browser enrollment passed: 390px admin, 320px applicant, bulk review, private activation and first login")

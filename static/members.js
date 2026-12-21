@@ -18,3 +18,30 @@
     catch(_){const selection=window.getSelection();const range=document.createRange();range.selectNodeContents(code);selection.removeAllRanges();selection.addRange(range);status.textContent="Код выделен. Скопируйте его вручную.";}
   });
 })();
+(() => {
+  const code = document.getElementById("invite-code-form");
+  const link = document.getElementById("invite-link-form");
+  if (code && link) {
+    for (const radio of document.querySelectorAll("[name=invite-mode]")) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        code.hidden = radio.value !== "code";
+        link.hidden = radio.value !== "link";
+      });
+    }
+  }
+  const review = document.getElementById("enrollment-review");
+  if (review) {
+    const all = review.querySelector("[data-enrollment-all]");
+    const boxes = [...review.querySelectorAll("[name=request_ids]")];
+    const sync = () => {
+      const count = boxes.filter(box => box.checked).length;
+      all.checked = count === boxes.length;
+      all.indeterminate = count > 0 && !all.checked;
+      review.querySelectorAll("button[type=submit]").forEach(button => button.disabled = count === 0);
+    };
+    all.addEventListener("change", () => { boxes.forEach(box => box.checked = all.checked); sync(); });
+    boxes.forEach(box => box.addEventListener("change", sync));
+    sync();
+  }
+})();

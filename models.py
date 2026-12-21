@@ -435,3 +435,39 @@ class SchoolJoinRequest(db.Model):
     username = db.Column(db.String(33), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     __table_args__ = (db.Index("ix_school_join_requests_org_id", "organization_id", "id"),)
+
+
+class EnrollmentLink(db.Model):
+    __tablename__ = "enrollment_links"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    revoked = db.Column(db.Boolean, nullable=False, default=False)
+    max_uses = db.Column(db.Integer, nullable=False)
+    use_count = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = (
+        db.UniqueConstraint("id", "organization_id", name="uq_enrollment_link_tenant"),
+        db.CheckConstraint("max_uses > 0 AND use_count BETWEEN 0 AND max_uses", name="ck_enrollment_link_uses"),
+    )
+
+
+class EnrollmentRequest(db.Model):
+    __tablename__ = "enrollment_requests"
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, nullable=False, index=True)
+    link_id = db.Column(db.Integer, nullable=False)
+    position_id = db.Column(db.Integer, nullable=False)
+    browser_hash = db.Column(db.String(64), nullable=False)
+    first_name = db.Column(db.String(80), nullable=False)
+    last_name = db.Column(db.String(80), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending")
+    login = db.Column(db.String(64), nullable=True, unique=True)
+    activation_deadline = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["link_id", "organization_id"], ["enrollment_links.id", "enrollment_links.organization_id"], ondelete="CASCADE", name="fk_enrollment_request_link"),
+        db.ForeignKeyConstraint(["position_id", "organization_id"], ["council_positions.id", "council_positions.organization_id"], ondelete="CASCADE", name="fk_enrollment_request_position"),
+        db.UniqueConstraint("link_id", "browser_hash", name="uq_enrollment_request_browser"),
+        db.CheckConstraint("status IN ('pending','approved','rejected','activated')", name="ck_enrollment_request_status"),
+    )
