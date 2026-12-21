@@ -85,7 +85,7 @@ with sync_playwright() as p:
     a.locator("button.space").first.click()
     a.wait_for_url("**/workspace/*")
     admin.goto(workspace + "/council")
-    expect(admin.get_by_text("Первый Тестовый", exact=True).first).to_be_visible()
+    expect(admin.get_by_text("Первый Тестовый", exact=True).filter(visible=True).first).to_be_visible()
     browser.close()
 
 print("Browser enrollment passed: 390px admin, 320px applicant, bulk review, private activation and first login")
